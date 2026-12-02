@@ -1,0 +1,43 @@
+PUBLISH Extra Dim, Night Light & Reading Mode v3.5 — from Termux
+=====================================================================
+Repo: ExtraDim-NightLight-ReadingMode-Magisk
+Made with ❤️ by t.me/Shivraj_editx
+
+1) Put extradim-repo.zip in your Downloads, then run this one command
+   in Termux (it finds the newest extradim-repo*.zip, unzips it, and
+   goes into the renamed top folder):
+
+     mkdir -p ~/extradim-upload && cd ~/extradim-upload && unzip -o "$(ls -t ~/storage/downloads/extradim-repo*.zip | head -n 1)" && cd ExtraDim-NightLight-ReadingMode-Magisk && bash tools/publish.sh
+
+   The zip contains ONE top folder, ExtraDim-NightLight-ReadingMode-Magisk/,
+   with the full repo inside it (README.md, module/, app/ incl. the vector
+   drawables res/drawable/ic_*.xml, tools/, docs/, assets/*.png).
+
+2) Check the GitHub login (already done for shivrajtode):
+     gh auth status
+   If it complains, log in again first:
+     gh auth login
+
+3) What publish.sh does, automatically — no manual release step:
+   - rebuilds the tile app from app/ (java + vector drawables ic_*.xml),
+     v1.4 with the three tiles; it FAILS instead of shipping a stale APK
+     if that rebuild fails (skip it only with: NO_APP=1 bash tools/publish.sh)
+   - builds dist/ExtraDim-NightLight-ReadingMode-v3.5.zip
+   - regenerates update.json for the new repo name
+   - commits, pushes to shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk
+   - publishes release v3.5 with the zip attached
+   Safe to re-run: it updates instead of duplicating.
+
+4) FLASH FIRST, PUBLISH SECOND: v3.5 is verified on VM only so far
+   (only the NightKCAL v1.0 KCAL path was confirmed on real tulip hardware,
+   2026-12-02). Before publishing, flash the module zip from dist/,
+   reboot, and run: su -c 'extradim detect' and su -c 'extradim test night'
+   / su -c 'extradim test read'. If anything misbehaves, paste
+   su -c 'extradim diag probe' and fix it before running publish.sh.
+
+5) If publish.sh asks something or fails, read what it says and re-run it.
+   Do NOT force-push without reading — re-run plain, or with FORCE=1 only if
+   it tells you the repo already holds unrelated history.
+
+6) Check the result:
+   https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases
