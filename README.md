@@ -83,7 +83,9 @@ so it works even on ROMs whose stock reading mode does nothing.
 | 🛡️ **Systemless** | Nothing in framework or SystemUI is patched. The tiles are a plain app shipped as a systemless system app. |
 
 <div align="center">
-<img src="assets/ui-preview.png" alt="Quick Settings tiles and intensity page (illustration)" width="88%">
+<img src="assets/ui-preview.png" alt="Extra Dim: Quick Settings tile and intensity page (illustration)" width="88%">
+<img src="assets/ui-preview-night.png" alt="Night Light: Quick Settings tile and warmth page (illustration)" width="88%">
+<img src="assets/ui-preview-read.png" alt="Reading Mode: Quick Settings tile and grayscale page (illustration)" width="88%">
 </div>
 
 ## 📲 Install

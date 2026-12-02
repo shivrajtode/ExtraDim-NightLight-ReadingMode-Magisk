@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="640" viewBox="0 0 1500 640" role="img" aria-label="Reading Mode UI preview">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D1B4B"/><stop offset="1" stop-color="#0B1020"/></linearGradient></defs>
+  <rect width="1500" height="640" fill="url(#bg)"/>
+  <g fill="#FFFFFF" opacity="0.5"><circle cx="60" cy="48" r="2"/><circle cx="300" cy="90" r="1.5"/><circle cx="1200" cy="60" r="2"/><circle cx="700" cy="600" r="2"/></g>
+  <rect x="90" y="70" width="670" height="360" rx="28" fill="#26265C"/>
+  <text x="140" y="130" font-family="sans-serif" font-size="28" fill="#C8C8E6">Quick Settings</text>
+  <rect x="140" y="170" width="280" height="110" rx="55" fill="#3C3C6E"/>
+  <circle cx="190" cy="225" r="25" fill="#5A5A8C"/>
+  <text x="235" y="218" font-family="sans-serif" font-size="26" font-weight="700" fill="#FFFFFF">Reading Mode</text>
+  <text x="235" y="252" font-family="sans-serif" font-size="22" fill="#C8C8E6">Off</text>
+  <rect x="450" y="170" width="280" height="110" rx="55" fill="#787882"/>
+  <circle cx="500" cy="225" r="25" fill="#FFFFFF"/>
+  <text x="545" y="218" font-family="sans-serif" font-size="26" font-weight="700" fill="#FFFFFF">Reading Mode</text>
+  <text x="545" y="252" font-family="sans-serif" font-size="22" fill="#FFFFFF">On</text>
+  <text x="140" y="360" font-family="sans-serif" font-size="24" fill="#B4B4DC">Tap: on / off    Long-press: settings</text>
+  <rect x="820" y="70" width="590" height="430" rx="28" fill="#26265C"/>
+  <text x="870" y="135" font-family="sans-serif" font-size="36" font-weight="700" fill="#FFFFFF">Reading Mode</text>
+  <text x="870" y="215" font-family="sans-serif" font-size="28" fill="#FFFFFF">Use reading mode</text>
+  <rect x="1270" y="185" width="90" height="44" rx="22" fill="#FFC857"/><circle cx="1332" cy="207" r="17" fill="#FFFFFF"/>
+  <text x="870" y="295" font-family="sans-serif" font-size="28" font-weight="700" fill="#FFFFFF">Grayscale: On</text>
+  <text x="870" y="350" font-family="sans-serif" font-size="22" fill="#9D9ACB">Saturation 128  &#8226;  KCAL / SurfaceFlinger</text>
+  <text x="870" y="445" font-family="sans-serif" font-size="28" fill="#FFFFFF">Keep on after restarts</text>
+  <rect x="1270" y="415" width="90" height="44" rx="22" fill="#5A5A8C"/><circle cx="1292" cy="437" r="17" fill="#FFFFFF"/>
+  <text x="750" y="580" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#9D9ACB">UI preview (illustration)</text>
+  <text x="750" y="612" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#9D9ACB">Made with &#10084; by t.me/Shivraj_editx</text>
+</svg>
