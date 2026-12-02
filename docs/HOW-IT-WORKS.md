@@ -1,6 +1,14 @@
-# How Extra Dim works, and how this module gets it onto ROMs without it
+# How Extra Dim, Night Light and Reading Mode work — and how this module gets them onto ROMs without them
 
 > Made with ❤️ by t.me/Shivraj_editx
+
+This module ships three features, not one. Each one has its own section below:
+
+- **§1–§3 — Extra Dim:** the AOSP stack, why some ROMs lack it, and the module's native / SurfaceFlinger engines.
+- **§4 — Root access without a grant:** how all three tiles talk to the root helper (shared by every feature).
+- **§5 — When the display driver ignores colour transforms:** GPU composition and the backlight engine (Extra Dim only).
+- **§6–§7 — Night Light and Reading Mode:** the KCAL path, the ~3 s revert and the watcher, engine priority per feature, and why the module cannot patch the stock toggles.
+- **§8 — Not done (yet).**
 
 ## 1. Extra Dim in AOSP (Android 12+)
 
@@ -74,6 +82,8 @@ It has a limit: a display HAL can declare that it handles colour transforms for 
 - Confirming the unified v3.5 build on real hardware beyond the NightKCAL v1.0 tulip test, and on a real Samsung device.
 
 ## 7. Night Light, Reading Mode and auto-detect
+
+Night Light and Reading Mode are first-class features of this module, not add-ons to Extra Dim. Each has its own tile, its own commands (`extradim night`, `extradim read`, `extradim night-level N`) and its own engine priority — §7.1 covers the KCAL path both share, §7.3 the priorities, §7.5 the overlay limit that applies differently to each (amber tint works for Night Light; nothing works for Reading Mode on an overlay-only device).
 
 ### 7.1 The KCAL path
 

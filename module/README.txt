@@ -1,7 +1,9 @@
-Extra Dim v3.5 (Android 8 - 17+)  -  Magisk / KernelSU / APatch module
+Extra Dim, Night Light & Reading Mode v3.5 (Android 8 - 17+)  -  Magisk / KernelSU / APatch module
 Made with ❤️ by t.me/Shivraj_editx
 
-Extra Dim + Night Light + Reading Mode for ROMs that lack them.
+Three tiles, one module — Extra Dim (dim below minimum brightness),
+Night Light (warm amber screen) and Reading Mode (grayscale screen) —
+for ROMs that lack them or ship them broken.
 Flash it, reboot. The "Extra dim", "Night Light" and "Reading Mode" tiles
 are added to Quick Settings on first boot (long-press a tile for intensity /
 warmth + "keep on after restart"). No root grant needed. The helper probes

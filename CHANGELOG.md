@@ -4,6 +4,7 @@ All notable changes to this project. Made with ❤️ by t.me/Shivraj_editx
 
 ## [v3.5] - 2026-12-02
 ### Added
+- **Docs rebuilt fresh (same version, no version bump).** The README, HOW-IT-WORKS, RELEASE_NOTES, module README and bug-report template were rewritten so Extra Dim, Night Light and Reading Mode are documented equally — each with its own section, tile, commands, engine path and test — instead of reading as an Extra Dim module with two add-ons. New big banner: `assets/banner.svg` (1200×400, three panels for the three features) with a matching rendered `assets/banner.png`.
 - **Night Light + Reading Mode, unified with Extra Dim.** Three Quick Settings tiles (Extra Dim, Night Light, Reading Mode) in one module, tile app **v1.4**. The NightKCAL work (KCAL warm + grayscale, confirmed working on real tulip hardware 2026-12-02) is now part of ExtraDim itself.
 - **Auto-detect** (`extradim detect`): on every call the helper probes what the device can actually do and picks the best engine per feature — KCAL, native Extra Dim / Night Light, SurfaceFlinger colour matrix, backlight scaling, or an overlay fallback.
 - **KCAL engine** for Night Light (warm amber, `kcal 256 230 160` at full warmth) and Reading Mode (grayscale, `kcal_sat 128`), writing RGB + saturation straight into the MDSS driver and bypassing SurfaceFlinger/HWC entirely — the path that works where the display driver ignores colour transforms.

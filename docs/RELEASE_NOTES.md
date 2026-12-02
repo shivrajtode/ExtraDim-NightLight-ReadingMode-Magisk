@@ -1,4 +1,6 @@
-## Extra Dim v3.5: Night Light + Reading Mode, auto-detect
+## v3.5: Extra Dim + Night Light + Reading Mode, auto-detect
+
+**Three features, one module — equally.** Extra Dim, Night Light and Reading Mode each get their own tile, commands and engine; the docs were rebuilt fresh in v3.5 so no feature reads as an afterthought to another.
 
 **What's new**
 - **Three tiles, one module.** Extra Dim, Night Light and Reading Mode — the NightKCAL work (KCAL warm + grayscale) is now part of ExtraDim itself, tile app v1.4.
