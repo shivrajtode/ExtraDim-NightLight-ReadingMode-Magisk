@@ -51,7 +51,7 @@
     <rect x="440" y="140" width="320" height="200" rx="20" fill="#FFFFFF" opacity="0.08"/>
     <rect x="440" y="140" width="320" height="200" rx="20" fill="none" stroke="#FFC857" stroke-width="2"/>
     <circle cx="600" cy="208" r="42" fill="url(#warmGrad)"/>
-    <path d="M 618 188 A 42 42 0 1 0 618 228 A 33 33 0 1 1 618 188 Z" fill="#241D5E" opacity="0.9"/>
+    <circle cx="618" cy="194" r="42" fill="#342F68"/>
     <text x="600" y="298" text-anchor="middle" font-family="sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Night Light</text>
     <text x="600" y="322" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#FFE1A8">Warm amber screen for the evening</text>
   </g>
