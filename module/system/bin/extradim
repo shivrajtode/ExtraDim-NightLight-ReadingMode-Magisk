@@ -1,9 +1,12 @@
 #!/system/bin/sh
 # Extra Dim + Night Light + Reading Mode for Android 8 - 17+
-# Made with ❤️ by t.me/Shivraj_editx
 #
-# v3.5: one helper for all three tiles. Extra Dim keeps its v3.4 engines
-# (native / SurfaceFlinger / backlight, picked automatically on every call).
+# v3.5.1: one helper for all three tiles. Extra Dim keeps its v3.4 engines
+# (native / SurfaceFlinger / backlight). Engines are verified, not assumed:
+# `detect` switches native Extra Dim on and checks it activates, and the
+# native-failure fallback prefers the backlight node over the SurfaceFlinger
+# matrix (tulip: native reports available but never activates, and the HAL
+# ignores the matrix, so the old fallback only dimmed for about a second).
 # Night Light and Reading Mode pick theirs with `extradim detect`:
 #   native  Android 12+ Night Light, when the framework really activates it
 #   kcal    KCAL sysfs (RGB + saturation), held by a watcher against LiveDisplay
@@ -255,8 +258,20 @@ case "$1" in
   *)
     if [ "$ENGINE" = "backlight" ]; then
       if bl_find; then ENG=backlight; else echo "extradim: no backlight node found - using the SurfaceFlinger engine" >&2; fi
-    elif [ "$ENGINE" != "sf" ] && native_available; then
-      ENG=native
+    elif [ "$ENGINE" = "sf" ]; then
+      ENG=sf
+    else
+      # auto: a verified choice from `extradim detect` wins over an
+      # unverified "available" report. On tulip the framework reports
+      # Extra Dim available but never activates it, and the display HAL
+      # ignores the SurfaceFlinger matrix, so neither is a working engine.
+      det_dim=$(sed -n 's/^DIM_ENGINE=//p' "$DETECT" 2>/dev/null)
+      case "$det_dim" in
+        backlight) if bl_find; then ENG=backlight; fi ;;
+        native) if native_available; then ENG=native; fi ;;
+        sf) ENG=sf ;;
+        *) if native_available; then ENG=native; fi ;;
+      esac
     fi ;;
 esac
 
@@ -281,6 +296,9 @@ save() {
 }
 
 # What the tile app reads (no root needed on its side).
+# This includes the detected engines: the app cannot read /data/adb, so
+# without these keys it can never know what was detected and reports
+# "Not detected yet" forever.
 mirror() {
   settings put secure extradim_on "$ON" >/dev/null 2>&1
   settings put secure extradim_level "$LEVEL" >/dev/null 2>&1
@@ -289,6 +307,9 @@ mirror() {
   settings put secure nightkcal_night_on "$NIGHT" >/dev/null 2>&1
   settings put secure nightkcal_read_on "$READ" >/dev/null 2>&1
   settings put secure nightkcal_level "$NIGHT_LEVEL" >/dev/null 2>&1
+  settings put secure extradim_night_engine "$(night_engine_eff)" >/dev/null 2>&1
+  settings put secure extradim_read_engine "$(read_engine_eff)" >/dev/null 2>&1
+  settings put secure extradim_detect_summary "Extra Dim: $(dim_engine_eff) - Night Light: $(night_engine_eff) - Reading Mode: $(read_engine_eff)" >/dev/null 2>&1
   # legacy single key: 1 if either mode is kept across restarts
   p=0; [ "$NIGHT_PERSIST" = "1" ] || [ "$READ_PERSIST" = "1" ] && p=1
   settings put secure nightkcal_persist "$p" >/dev/null 2>&1
@@ -386,6 +407,13 @@ read_engine_eff() {
   if kcal_present; then echo kcal
   elif [ "$(sed -n 's/^SF_AVAILABLE=//p' "$DETECT" 2>/dev/null)" = "no" ]; then echo none
   else echo sf; fi
+}
+# Effective Extra Dim engine: the verified choice from `detect` when one
+# exists, otherwise the engine selected at startup.
+dim_engine_eff() {
+  d=$(sed -n 's/^DIM_ENGINE=//p' "$DETECT" 2>/dev/null)
+  case "$d" in backlight|native|sf) echo "$d"; return 0 ;; esac
+  echo "$ENG"
 }
 # Next Night Light engine after the native one fails to activate (detect order, minus native).
 pick_night_fallback() {
@@ -559,12 +587,23 @@ apply_engine() {
       a=$(native_activated)
       if [ "$a" = "false" ]; then sleep 1; a=$(native_activated); fi
       if [ "$a" = "false" ]; then
-        # the framework accepted the settings but did not activate Extra Dim: use SurfaceFlinger instead
-        echo "extradim: this ROM's Extra Dim did not activate - switching to the SurfaceFlinger engine (extradim engine auto to undo)" >&2
+        # The framework accepted the settings but did not activate Extra Dim.
+        # Fall back to the backlight engine first when the panel has a
+        # writable backlight node: on tulip the SurfaceFlinger matrix is
+        # ignored by the display HAL, so falling back to it only dims for
+        # about a second and then the screen comes back.
         native_set 0 "$LEVEL"
-        set_engine_config sf
-        set_config DIM_ENGINE sf
-        ENG=sf
+        if bl_find && [ -w "$BLNODE/brightness" ]; then
+          echo "extradim: this ROM's Extra Dim did not activate - switching to the backlight engine" >&2
+          set_engine_config backlight
+          set_config DIM_ENGINE backlight
+          ENG=backlight
+        else
+          echo "extradim: this ROM's Extra Dim did not activate - switching to the SurfaceFlinger engine (extradim engine auto to undo)" >&2
+          set_engine_config sf
+          set_config DIM_ENGINE sf
+          ENG=sf
+        fi
         return 0
       fi
     fi
@@ -671,6 +710,10 @@ report() { if [ "$ON" = "1" ]; then echo "on $LEVEL"; else echo "off $LEVEL"; fi
 
 turn_on() {
   ON=1
+  # Save before applying: apply() starts the watcher, and its first reapply
+  # reads the state file. Saving after apply let the watcher see the stale
+  # all-off state and undo the dim about a second after the tap.
+  save
   if ! apply; then ON=0; save; mirror; sync_watchers; exit 1; fi
 }
 
@@ -730,6 +773,24 @@ detect() {
   if native_night_available; then NATIVE_NIGHT=available
   else NATIVE_NIGHT=not_available; fi
 
+  # --- verified dim engine ---
+  # "Available" is not "working": on tulip the framework reports Extra Dim
+  # available but never activates it, and the SurfaceFlinger matrix is
+  # ignored by the display HAL. Verify native by switching it on and
+  # checking it activated; otherwise prefer the backlight node over an
+  # unverified SurfaceFlinger matrix. The screen may dim briefly while
+  # native is verified.
+  DIM_CHOICE=sf
+  if [ "$NATIVE_DIM" = "yes" ]; then
+    native_set 1 40
+    sleep 1
+    [ "$(native_activated)" = "true" ] && DIM_CHOICE=native
+    native_set 0 40
+  fi
+  if [ "$DIM_CHOICE" = "sf" ] && bl_find && [ -w "$BLNODE/brightness" ]; then
+    DIM_CHOICE=backlight
+  fi
+
   # --- LiveDisplay (the service that reverts KCAL after ~3 s on tulip) ---
   LIVEDISPLAY=unknown
   if command -v service >/dev/null 2>&1; then
@@ -744,7 +805,17 @@ detect() {
   fi
 
   # --- engine choice ---
-  if [ "$NATIVE_NIGHT" = "available" ]; then NIGHT_CHOICE=native
+  # Native Night Light is verified the same way as native Extra Dim: switch
+  # it on and check it activates. On tulip it reports available but never
+  # activates, so the choice falls through to KCAL here instead of at apply.
+  NATIVE_NIGHT_VERIFIED=no
+  if [ "$NATIVE_NIGHT" = "available" ]; then
+    native_night_set 1
+    sleep 1
+    [ "$(native_night_activated)" = "true" ] && NATIVE_NIGHT_VERIFIED=yes
+    native_night_set 0
+  fi
+  if [ "$NATIVE_NIGHT_VERIFIED" = "yes" ]; then NIGHT_CHOICE=native
   elif [ "$KCAL_PRESENT" = "yes" ]; then NIGHT_CHOICE=kcal
   elif [ "$SF_AVAILABLE" != "no" ]; then NIGHT_CHOICE=sf
   else NIGHT_CHOICE=overlay; fi
@@ -755,6 +826,8 @@ detect() {
   READ_ENGINE=$READ_CHOICE
   set_config NIGHT_ENGINE "$NIGHT_CHOICE"
   set_config READ_ENGINE "$READ_CHOICE"
+  set_config ENGINE "$DIM_CHOICE"
+  set_config DIM_ENGINE "$DIM_CHOICE"
 
   {
     echo "KCAL_DIR=${KCAL_DIR_FOUND:-none}"
@@ -774,7 +847,7 @@ detect() {
     echo "OVERLAY=yes"
     echo "NIGHT_ENGINE=$NIGHT_CHOICE"
     echo "READ_ENGINE=$READ_CHOICE"
-    echo "DIM_ENGINE=$ENG"
+    echo "DIM_ENGINE=$DIM_CHOICE"
     echo "API=$API"
   } > "$DETECT.tmp" && mv "$DETECT.tmp" "$DETECT"
 
@@ -786,9 +859,14 @@ detect() {
   echo "livedisplay: $LIVEDISPLAY"
   echo "backlight: $BL_NODE_FOUND (max: ${BL_MAX:-?})"
   echo "vendor: ${MANUF:-?} / ${BRAND:-?} (samsung: $SAMSUNG, mdnie: $MDNIE, overlay: always)"
-  echo "engines: dim=$ENG night=$NIGHT_CHOICE read=$READ_CHOICE"
+  echo "engines: dim=$DIM_CHOICE night=$NIGHT_CHOICE read=$READ_CHOICE"
   echo "detect file: $DETECT"
   echo "== end =="
+  # Restore the saved state after probing (verification switched native off).
+  if [ "$ON" = "1" ] || [ "$NIGHT" = "1" ] || [ "$READ" = "1" ]; then apply >/dev/null 2>&1; fi
+  # Mirror the detection to the tile app (Settings.Secure) so the settings
+  # screen shows the engines instead of "Not detected yet".
+  mirror
 }
 
 # Migrate a NightKCAL v1.0 install (/data/adb/nightkcal) once: copy its modes
@@ -820,13 +898,14 @@ case "$1" in
     if [ -n "$2" ]; then num "$2"; LEVEL=$2; fi
     turn_on; save; mirror; report ;;
   off)
-    ON=0; apply; save; mirror; report ;;
+    ON=0; save; apply; mirror; report ;;
   toggle)
-    if [ "$ON" = "1" ]; then ON=0; apply; else turn_on; fi
+    if [ "$ON" = "1" ]; then ON=0; save; apply; else turn_on; fi
     save; mirror; report ;;
   level)
     num "$2"; LEVEL=$2
-    if [ "$ON" = "1" ]; then apply || { ON=0; }; elif [ "$ENG" = "native" ]; then native_set 0 "$LEVEL"; fi
+    save
+    if [ "$ON" = "1" ]; then apply || { ON=0; save; }; elif [ "$ENG" = "native" ]; then native_set 0 "$LEVEL"; fi
     sync_watchers
     save; mirror; report ;;
   persist)
@@ -845,7 +924,7 @@ case "$1" in
     if [ "$NIGHT" = "1" ] && [ "$(night_engine_eff)" = "kcal" ] && ! kcal_present; then
       die "no KCAL in this kernel - run: extradim detect"
     fi
-    save; mirror; apply
+    save; apply; mirror
     echo "night $NIGHT level=$NIGHT_LEVEL engine=$(night_engine_eff)" ;;
   read)
     case "$2" in
@@ -857,12 +936,12 @@ case "$1" in
     if [ "$READ" = "1" ] && [ "$(read_engine_eff)" = "kcal" ] && ! kcal_present; then
       die "no KCAL in this kernel - run: extradim detect"
     fi
-    save; mirror; apply
+    save; apply; mirror
     echo "read $READ engine=$(read_engine_eff)" ;;
   night-level)
     num "$2"; NIGHT_LEVEL=$2
     save; mirror
-    if [ "$NIGHT" = "1" ]; then apply; fi
+    if [ "$NIGHT" = "1" ]; then apply; mirror; fi
     if [ "$(night_engine_eff)" = "kcal" ]; then
       echo "night-level $NIGHT_LEVEL rgb=$(desired_rgb)"
     else
@@ -1035,6 +1114,7 @@ case "$1" in
     if [ "$PERSIST" != "1" ] || [ "$ON" != "1" ]; then ON=0; fi
     if [ "$NIGHT_PERSIST" != "1" ] || [ "$NIGHT" != "1" ]; then NIGHT=0; fi
     if [ "$READ_PERSIST" != "1" ] || [ "$READ" != "1" ]; then READ=0; fi
+    save
     if [ "$ON" = "1" ] || [ "$NIGHT" = "1" ] || [ "$READ" = "1" ]; then
       apply
     else
@@ -1044,7 +1124,7 @@ case "$1" in
       sf_reset_if_set
       bl_off
     fi
-    save; mirror ;;
+    mirror ;;
   reapply)
     # dim (native is held by the framework; the watcher never fights it)
     [ "$ON" = "1" ] && [ "$ENG" = "backlight" ] && bl_on "$LEVEL"
@@ -1065,8 +1145,7 @@ case "$1" in
     echo "reapplied" ;;
   reset)
     ON=0; NIGHT=0; READ=0
-    apply
-    save; mirror; report ;;
+    save; apply; mirror; report ;;
   *)
     sed -n '/^#USAGE-START/,/^#USAGE-END/p' "$0" | sed '1d;$d;s/^# \{0,1\}//' ;;
 esac

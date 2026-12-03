@@ -99,12 +99,18 @@ final class State {
         String n = nightEngine(c);
         String r = readEngine(c);
         if (n != null || r != null) {
-            return "Night Light: " + displayEngine(n) + "\nReading mode: " + displayEngine(r);
+            return "Night Light: " + displayEngine(n) + "\nReading Mode: " + displayEngine(r);
         }
-        return "Not detected yet \u2014 reboot once";
+        return "Detection pending.";
     }
 
     private static String displayEngine(String e) {
-        return e == null ? "unknown" : e;
+        if (e == null) {
+            return "Unknown";
+        }
+        if ("kcal".equals(e)) {
+            return "KCAL";
+        }
+        return e.substring(0, 1).toUpperCase() + e.substring(1);
     }
 }

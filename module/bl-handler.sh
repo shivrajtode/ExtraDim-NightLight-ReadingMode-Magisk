@@ -1,7 +1,6 @@
 #!/system/bin/sh
 # Called by inotifyd whenever the panel backlight node is written:  bl-handler.sh EVENTS FILE
 # (backlight engine only) Re-applies the dim to whatever the system just wrote.
-# Made with ❤️ by t.me/Shivraj_editx
 DATA=${EXTRADIM_DATA:-/data/adb/extradim}
 [ -f "$DATA/bl_active" ] || exit 0
 cur=$(cat "$2" 2>/dev/null)

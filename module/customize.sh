@@ -1,12 +1,12 @@
 ##########################################################################################
-# Extra Dim + Night Light + Reading Mode (Android 8 - 17+)  -  Made with ❤️ by t.me/Shivraj_editx
+# Extra Dim + Night Light + Reading Mode (Android 8 - 17+)
 ##########################################################################################
 
 API=${API:-$(getprop ro.build.version.sdk)}
 
 ui_print "*********************************************"
 ui_print "   Extra Dim + Night Light + Reading Mode"
-ui_print "   v3.5 — Made with ❤️ by t.me/Shivraj_editx"
+ui_print "   v3.5.2"
 ui_print "*********************************************"
 
 if ! [ "$API" -ge 26 ] 2>/dev/null; then

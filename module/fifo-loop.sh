@@ -2,7 +2,6 @@
 # Fallback listener for ROMs without inotifyd: blocks (no polling, no CPU) on a named pipe in the
 # tile app's private folder. The app writes its command to <dir>/cmd and pokes the pipe.
 #   fifo-loop.sh <dir>
-# Made with ❤️ by t.me/Shivraj_editx
 MODDIR=${0%/*}
 DIR=$1
 FIFO="$DIR/cmd.fifo"

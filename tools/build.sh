@@ -8,7 +8,6 @@
 #                                if the app rebuild fails. publish.sh always
 #                                runs --app (unless NO_APP=1 is set explicitly).
 #
-# Made with ❤️ by t.me/Shivraj_editx
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -20,8 +19,8 @@ if [ "${1:-}" = "--app" ]; then
     cp "$HOME/ExtraDimTile.apk" module/system/app/ExtraDimTile/ExtraDimTile.apk
     sed -n 's/.*android:versionCode="\([0-9][0-9]*\)".*/\1/p' app/AndroidManifest.xml | head -n 1 > module/app_version
     echo "✔ tile app rebuilt (versionCode $(cat module/app_version))"
-    if [ "$(cat module/app_version)" != "5" ]; then
-      echo "✘ expected tile app versionCode 5 (v1.4), got $(cat module/app_version)" >&2
+    if [ "$(cat module/app_version)" != "7" ]; then
+      echo "✘ expected tile app versionCode 7 (v1.5.1), got $(cat module/app_version)" >&2
       exit 1
     fi
   else

@@ -1,6 +1,24 @@
 # Changelog
 
-All notable changes to this project. Made with ❤️ by t.me/Shivraj_editx
+## [v3.5.2] - 2026-12-03
+### Fixed
+- **Publish no longer fails on-device with `cannot find symbol: class StatusBarManager`.** The v3.5.1 settings screen called `StatusBarManager.requestAddTileService` (Android 13) directly. That compiles against Google's platform-35 `android.jar`, but Termux's `ecj` android.jar — the one `app/build.sh` picks up on the phone — has `TileService` and passes the build script's check, yet contains no `StatusBarManager`, so `javac` failed and `publish.sh` correctly refused to ship a stale APK. The "Add tiles" prompt now reaches `requestAddTileService` through reflection (string service name `"statusbar"`, method looked up at runtime), so the app compiles against any API 24+ jar and the prompt still only runs on Android 13+, where the API exists. No behaviour change on the phone: same prompt, same one-at-a-time tile adding.
+- **`app/build.sh` safety net:** if `javac` ever fails again with the local android.jar, it retries once with Google's official SDK android.jar (downloaded to `~/.android/android.jar`) instead of failing outright, and the script now documents that the ecj jar is incomplete.
+
+### Changed
+- Tile app **v1.5.1** (versionCode 7). No engine, tile or settings behaviour changed from v3.5.1.
+
+## [v3.5.1] - 2026-12-03
+### Fixed
+- **Extra Dim no longer dims for one second and reverts on tulip.** Two causes, both fixed. (1) Engines are now verified, not assumed: `extradim detect` switches native Extra Dim on and checks it actually activates, and the native-failure fallback prefers the backlight node over the SurfaceFlinger matrix. On tulip the framework reports Extra Dim available but never activates it, and the display HAL ignores the SurfaceFlinger matrix, so the old fallback dimmed briefly and then the screen came back. The verified dim engine is now recorded in the config and used on every call. (2) Watcher race: the watcher started before the state file was saved, so its first reapply read the stale all-off state and undid the dim about a second after the tap. State is now saved before applying, in every path that turns a mode on or off.
+- **All three tiles are added to Quick Settings.** The boot script used to write its "tiles added" marker even when `add-tile` failed silently, so only the Extra Dim tile carried over from v3.4 appeared and Night Light / Reading Mode stayed in the Edit-tiles pool. It now verifies all three against the stored tile list and retries on the next boot until they are present. The settings screen can also add a missing tile through the system prompt (Android 13+).
+- **Settings no longer reports "Not detected yet".** The helper never mirrored the detected engines to the settings the app can read. Detection (engines and summary) is now mirrored on every state change and after `detect`, so the settings screen shows the real engines.
+- **Overlay permission is no longer requested on devices that do not need it.** The settings screen always showed an "Open overlay permission" button, even when Night Light runs on KCAL. It is now shown only when the detected Night Light engine is the overlay fallback and the permission is not yet granted. The overlay fallback itself is unchanged (Night Light only).
+- **Overlay dim tint removed from the docs.** Nothing ever used it; Extra Dim has no overlay engine.
+
+### Changed
+- Tile app **v1.5**: proper launcher icon (adaptive icon + legacy PNGs, sun and crescent moon on the module's purple), tile labels use consistent capitalisation (Extra Dim, Reading Mode).
+- Module and app wording is neutral product language throughout; informal notes and promotional lines were removed from the module, the settings screen and the docs. Author credit stays in `module.prop` (`author=Shivraj_editx`).
 
 ## [v3.5] - 2026-12-02
 ### Added
@@ -9,7 +27,7 @@ All notable changes to this project. Made with ❤️ by t.me/Shivraj_editx
 - **Auto-detect** (`extradim detect`): on every call the helper probes what the device can actually do and picks the best engine per feature — KCAL, native Extra Dim / Night Light, SurfaceFlinger colour matrix, backlight scaling, or an overlay fallback.
 - **KCAL engine** for Night Light (warm amber, `kcal 256 230 160` at full warmth) and Reading Mode (grayscale, `kcal_sat 128`), writing RGB + saturation straight into the MDSS driver and bypassing SurfaceFlinger/HWC entirely — the path that works where the display driver ignores colour transforms.
 - **Watcher** for the KCAL path: while Night Light or Reading Mode is on, an `inotifyd` watcher plus a 2-second poll loop re-applies the KCAL values whenever a ROM service (e.g. LiveDisplay) reverts them.
-- **Overlay fallback** for devices where no other engine works: amber tint for Night Light, dim tint for Extra Dim (needs *Draw over other apps* once). Reading Mode is unavailable on those devices — an overlay cannot do grayscale.
+- **Overlay fallback** for devices where no other engine works: amber tint for Night Light (needs *Draw over other apps* once). Reading Mode is unavailable on those devices — an overlay cannot do grayscale.
 - **`nightkcal` wrapper** for compatibility with the standalone NightKCAL v1.0 module.
 - **Samsung / generic support:** the engine logic now covers One UI (KCAL absent on stock Samsung kernels — SurfaceFlinger / native Night Light instead) and devices with no working engine at all (overlay fallback).
 - New commands: `extradim night`, `extradim read`, `extradim night-level N`, `extradim detect`, `extradim test night`, `extradim test read`.

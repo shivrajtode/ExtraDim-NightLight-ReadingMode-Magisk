@@ -1,6 +1,5 @@
 # How Extra Dim, Night Light and Reading Mode work — and how this module gets them onto ROMs without them
 
-> Made with ❤️ by t.me/Shivraj_editx
 
 This module ships three features, not one. Each one has its own section below:
 
@@ -35,20 +34,21 @@ Newer versions also adjust the auto-brightness mapping while Extra Dim is active
 
 ## 3. What this module does
 
-Two engines, picked automatically on every call:
+Three engines, picked automatically on every call and verified by `extradim detect`:
 
 | Engine | Used when | How |
 |---|---|---|
 | **sf** | Android 8–11; Android 12+ when Extra Dim is *not available*; or `ENGINE=sf` | `service call SurfaceFlinger 1015 i32 1 <16 floats>`: a uniform RGB scale (`diag(f,f,f,1)`, column-major; SurfaceFlinger requires the last row to be `0,0,0,1`). Reset with `1015 i32 0`. |
 | **native** | Android 12+ and `dumpsys color_display` reports it available | Writes `reduce_bright_colors_level`, then `reduce_bright_colors_activated` (plus the persist key). The system does the rest and composes it with Night Light. |
+| **backlight** | The panel has a writable backlight node, and native Extra Dim did not activate | Scales the panel backlight and re-applies the scale whenever the system rewrites the brightness (inotifyd watcher). |
 
-**Native engine check.** After writing the Extra Dim settings, the helper reads `dumpsys color_display` again. If the framework still reports Extra Dim as not activated, it undoes the write, stores `ENGINE=sf` in the config and applies the SurfaceFlinger matrix instead (`extradim engine auto` reverts). If the screen still doesn't dim, `extradim diag probe` shows the raw SurfaceFlinger reply and the transform line in its dump.
+**Native engine check.** After writing the Extra Dim settings, the helper reads `dumpsys color_display` again. If the framework still reports Extra Dim as not activated, it undoes the write and falls back to the backlight engine when the panel has a writable backlight node, otherwise to the SurfaceFlinger matrix, and stores that choice in the config (`extradim engine auto` reverts). `extradim detect` verifies the same way up front, so a framework feature that reports available but never activates is never selected. If the screen still doesn't dim, `extradim diag probe` shows the raw SurfaceFlinger reply and the transform line in its dump.
 
 **Safety rule.** On Android 12+ the helper never writes AOSP's `reduce_bright_colors_*` keys unless the framework reports the feature as available. In the AOSP source the service registers observers for those keys regardless, but only loads its colour-transform coefficients when the feature is available, so writing them on an unavailable ROM could produce a wrong matrix. The SurfaceFlinger engine also keeps a floor (`MINF`) so a bad curve can't black the screen out. (A zero matrix does exactly that.)
 
-**State and restarts.** The helper keeps `/data/adb/extradim/state` and mirrors `extradim_on / _level / _persist / _boot` to the secure settings so the tile can read them without root. `Settings.Global boot_count` changes on every restart: a dim from an earlier boot reads as off immediately, unless *Keep on after restart* is set. Android 8–11 additionally mirror AOSP's key names for tile app v1.0.
+**State and restarts.** The helper keeps `/data/adb/extradim/state` and mirrors `extradim_on / _level / _persist / _boot`, the Night Light / Reading Mode state, and the detected engines (`extradim_night_engine`, `extradim_read_engine`, `extradim_detect_summary`) to the secure settings so the tile app can read them without root. `Settings.Global boot_count` changes on every restart: a dim from an earlier boot reads as off immediately, unless *Keep on after restart* is set. Android 8–11 additionally mirror AOSP's key names for tile app v1.0.
 
-**Tile app.** A `TileService` plus a settings activity (`QS_TILE_PREFERENCES`). On a tap or slider release it sends one command to the helper (see section 4). It ships as a systemless system app (module overlay, no `pm install`), and the boot script adds the tile to Quick Settings once with `cmd statusbar add-tile`.
+**Tile app.** A `TileService` plus a settings activity (`QS_TILE_PREFERENCES`). On a tap or slider release it sends one command to the helper (see section 4). It ships as a systemless system app (module overlay, no `pm install`). The boot script adds the three tiles to Quick Settings with `cmd statusbar add-tile`, verifies them against the stored tile list, and retries on the next boot until all three are present. The settings screen can also add a missing tile through the system prompt (Android 13+).
 
 **Battery check.** `extradim check` counts layers that SurfaceFlinger hands to the display controller (`DEVICE`) versus composes on the GPU (`CLIENT`) in `dumpsys SurfaceFlinger`, before and with the dim. It is a heuristic, not a guarantee.
 
@@ -79,7 +79,7 @@ It has a limit: a display HAL can declare that it handles colour transforms for 
 - Re-tuning auto-brightness for the dim.
 - A config-overlay route for Android 12+ (flipping `config_setColorTransformAccelerated`). It is ROM-specific and only valid if the HWC really can offload the transform.
 - Confirming the no-grant path on more KernelSU and APatch devices (it has been seen working on KernelSU-family ksud 4.2 / Android 16).
-- Confirming the unified v3.5 build on real hardware beyond the NightKCAL v1.0 tulip test, and on a real Samsung device.
+- Confirming the unified v3.5.2 build on real hardware beyond the NightKCAL v1.0 tulip test, and on a real Samsung device.
 
 ## 7. Night Light, Reading Mode and auto-detect
 
@@ -132,7 +132,7 @@ A one-shot KCAL write is not enough on a ROM whose LiveDisplay (or similar) serv
 
 ### 7.5 Overlay fallback
 
-When KCAL, native, SurfaceFlinger and backlight all fail, the module falls back to a plain overlay window: an amber tint for Night Light, a dark tint for Extra Dim. It is the only engine that draws over apps, so it needs *Draw over other apps* granted once to the tile app, and it can trigger "screen overlay detected" dialogs in other apps' permission flows. It cannot do grayscale — saturation is a property of the colour pipeline, not of a tinted window — so Reading Mode is unavailable on overlay-only devices.
+When KCAL, native and SurfaceFlinger all fail, Night Light falls back to a plain overlay window: an amber tint. It is the only engine that draws over apps, so it needs *Draw over other apps* granted once to the tile app, and it can trigger "screen overlay detected" dialogs in other apps' permission flows. It cannot do grayscale — saturation is a property of the colour pipeline, not of a tinted window — so Reading Mode is unavailable on overlay-only devices.
 
 ### 7.6 Why the module cannot patch framework Night Light
 

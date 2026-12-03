@@ -1,8 +1,7 @@
 #!/system/bin/sh
-# Extra Dim v3.5 uninstall: stop the watchers, put the panel back the way it
+# Extra Dim v3.5.2 uninstall: stop the watchers, put the panel back the way it
 # was, drop all state. Runs as root on module removal. Never fails because a
 # node or the helper is missing.
-# Made with ❤️ by t.me/Shivraj_editx
 DATA=/data/adb/extradim
 MODDIR=${0%/*}
 

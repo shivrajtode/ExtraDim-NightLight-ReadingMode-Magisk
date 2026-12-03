@@ -1,23 +1,28 @@
-Extra Dim, Night Light & Reading Mode v3.5 (Android 8 - 17+)  -  Magisk / KernelSU / APatch module
-Made with ❤️ by t.me/Shivraj_editx
+Extra Dim, Night Light & Reading Mode v3.5.2 (Android 8-17+)
+Magisk / KernelSU / APatch module
 
-Three tiles, one module — Extra Dim (dim below minimum brightness),
-Night Light (warm amber screen) and Reading Mode (grayscale screen) —
-for ROMs that lack them or ship them broken.
-Flash it, reboot. The "Extra dim", "Night Light" and "Reading Mode" tiles
-are added to Quick Settings on first boot (long-press a tile for intensity /
-warmth + "keep on after restart"). No root grant needed. The helper probes
-the device and picks the best engine it can use: KCAL, native, SurfaceFlinger,
-backlight, or an overlay fallback.
+Three Quick Settings tiles in one module: Extra Dim (dim below minimum
+brightness), Night Light (warm amber screen) and Reading Mode (grayscale
+screen), for ROMs that lack them or ship them broken.
 
-  su -c 'extradim detect'       what this device can do (KCAL / native / SF / ...)
-  su -c 'extradim test'         dims for 3 seconds, then restores
-  su -c 'extradim test night'   warm screen for a few seconds, then restores
-  su -c 'extradim test read'    grayscale for a few seconds, then restores
-  su -c 'extradim check'        battery check: is the dim done by the display controller?
-  su -c 'extradim status'       engines / states
+Flash it, reboot. The Extra Dim, Night Light and Reading Mode tiles are
+added to Quick Settings on first boot (long-press a tile for intensity,
+warmth and "Keep on after device restarts"). No root grant is required:
+the tile app talks to the module's root helper through an idle listener.
+
+The helper detects the working engine for each feature on the device:
+Extra Dim uses verified native Extra Dim, backlight scaling or the
+SurfaceFlinger colour matrix; Night Light and Reading Mode use verified
+native Night Light, KCAL, SurfaceFlinger or, for Night Light only, an
+overlay fallback. Engines are verified, not assumed: a framework feature
+that reports available but never activates is not used.
+
+  su -c 'extradim detect'       show the detected engines for this device
+  su -c 'extradim status'       state and engines
+  su -c 'extradim test'         dim for 3 seconds, then restore
+  su -c 'extradim test night'   warm screen for 10 seconds, then restore
+  su -c 'extradim test read'    grayscale for 10 seconds, then restore
+  su -c 'extradim diag'         diagnostic report
   su -c 'extradim help'         all commands
 
-Opt out of the idle listeners: touch /data/adb/extradim/no-listener  (then reboot)
-
-Full docs, source and releases: https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk
+Source and releases: https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk

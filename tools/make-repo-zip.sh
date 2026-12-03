@@ -13,7 +13,6 @@
 #   bash tools/make-repo-zip.sh              -> ../extradim-repo.zip
 #   bash tools/make-repo-zip.sh /path/out.zip -> that file
 #
-# Made with ❤️ by t.me/Shivraj_editx
 set -eu
 
 OUT=${1:-../extradim-repo.zip}

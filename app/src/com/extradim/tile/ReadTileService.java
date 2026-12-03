@@ -56,7 +56,7 @@ public class ReadTileService extends TileService {
             }
         }
         t.setState(on ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-        t.setLabel("Reading mode");
+        t.setLabel("Reading Mode");
         if (Build.VERSION.SDK_INT >= 29) {
             try {
                 Tile.class.getMethod("setSubtitle", CharSequence.class)

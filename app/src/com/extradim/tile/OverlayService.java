@@ -12,9 +12,8 @@ import android.view.WindowManager;
 
 /**
  * Draws a translucent full-screen overlay, used ONLY when the helper reports
- * engine=overlay for Night Light (warm amber tint) or as an Extra Dim fallback
- * (black tint). Started/stopped by NightTileService (and the settings screen)
- * when the mode is toggled.
+ * engine=overlay for Night Light (warm amber tint). Started/stopped by
+ * NightTileService (and the settings screen) when the mode is toggled.
  *
  * This is a plain started Service, not a foreground service, so it needs no
  * notification. On some ROMs the system may kill it while the device is under
@@ -25,17 +24,15 @@ public class OverlayService extends Service {
 
     static final String EXTRA_MODE = "mode";
     static final String MODE_NIGHT = "night";
-    static final String MODE_DIM = "dim";
 
-    // Semi-transparent warm amber for Night Light, 40% black for Extra Dim.
+    // Semi-transparent warm amber for Night Light.
     private static final int COLOR_NIGHT = 0x33FF8800;
-    private static final int COLOR_DIM = 0x66000000;
 
     private WindowManager wm;
     private View overlay;
     private String currentMode;
 
-    /** Show the overlay in the given mode ("night" or "dim"). No-op without overlay permission. */
+    /** Show the overlay in Night Light mode. No-op without overlay permission. */
     static void start(Context ctx, String mode) {
         if (!Settings.canDrawOverlays(ctx)) {
             return;
@@ -77,7 +74,7 @@ public class OverlayService extends Service {
         }
         hide();
         View v = new View(this);
-        v.setBackgroundColor(MODE_DIM.equals(currentMode) ? COLOR_DIM : COLOR_NIGHT);
+        v.setBackgroundColor(COLOR_NIGHT);
         int type;
         if (Build.VERSION.SDK_INT >= 26) {
             type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;

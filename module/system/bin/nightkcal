@@ -3,7 +3,6 @@
 # The NightKCAL v1.0 helper is now part of extradim; this wrapper only maps
 # the old command names onto it so existing tiles, scripts and muscle memory
 # keep working. `level` is the one rename: it means Night Light warmth here.
-# Made with ❤️ by t.me/Shivraj_editx
 HERE=${0%/*}
 if [ -x "$HERE/extradim" ]; then
   HELPER="$HERE/extradim"

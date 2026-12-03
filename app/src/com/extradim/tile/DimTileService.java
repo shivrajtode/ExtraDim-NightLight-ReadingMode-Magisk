@@ -103,7 +103,7 @@ public class DimTileService extends TileService {
             }
         }
         t.setState(on ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-        t.setLabel("Extra dim");
+        t.setLabel("Extra Dim");
         if (Build.VERSION.SDK_INT >= 29) {
             try {
                 Tile.class.getMethod("setSubtitle", CharSequence.class)

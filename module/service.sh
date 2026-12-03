@@ -2,7 +2,6 @@
 # Boot tasks. Runs once and leaves ONE idle listener behind (inotifyd, or a blocking pipe reader on
 # ROMs without inotifyd): no polling, no wakeups until you tap a tile. The KCAL/backlight re-apply
 # watcher only runs while Extra Dim, Night Light or Reading Mode is actually on.
-# Made with ❤️ by t.me/Shivraj_editx
 MODDIR=${0%/*}
 DATA=${EXTRADIM_DATA:-/data/adb/extradim}
 PKG=com.extradim.tile
@@ -120,14 +119,36 @@ else
   log "tile app: not installed (pm path failed)"
 fi
 
-# 5) first boot only: put all three tiles into Quick Settings (so removing them later sticks).
-#    The marker is new in v3.5 (tiles_added) so an upgrade from v3.4 still adds Night + Reading.
+# 5) Put all three tiles into Quick Settings. This runs on every boot until
+#    all three are present: `cmd statusbar add-tile` can fail silently (for
+#    example when SystemUI is not ready yet), and the old code wrote the
+#    marker even when it had failed, so Night Light and Reading Mode never
+#    appeared and only the Extra Dim tile carried over from v3.4 was shown.
+#    Presence is verified against the stored tile list, so removing a tile
+#    later still sticks once all three were added.
+tiles_present() {
+  tiles=$(settings get secure sysui_qs_tiles 2>/dev/null)
+  [ -n "$tiles" ] || return 1
+  printf '%s' "$tiles" | grep -F -q "custom($DIM_TILE)" \
+    && printf '%s' "$tiles" | grep -F -q "custom($NIGHT_TILE)" \
+    && printf '%s' "$tiles" | grep -F -q "custom($READ_TILE)"
+}
 if [ ! -f "$DATA/tiles_added" ] && pm path "$PKG" >/dev/null 2>&1; then
-  cmd statusbar add-tile "$DIM_TILE" >/dev/null 2>&1
-  cmd statusbar add-tile "$NIGHT_TILE" >/dev/null 2>&1
-  cmd statusbar add-tile "$READ_TILE" >/dev/null 2>&1
-  touch "$DATA/tiles_added"
-  log "tiles: Dim + Night Light + Reading Mode added to Quick Settings"
+  i=0
+  until tiles_present || [ "$i" -ge 5 ]; do
+    tiles=$(settings get secure sysui_qs_tiles 2>/dev/null)
+    case "$tiles" in *"custom($DIM_TILE)"*) ;; *) cmd statusbar add-tile "$DIM_TILE" >/dev/null 2>&1 ;; esac
+    case "$tiles" in *"custom($NIGHT_TILE)"*) ;; *) cmd statusbar add-tile "$NIGHT_TILE" >/dev/null 2>&1 ;; esac
+    case "$tiles" in *"custom($READ_TILE)"*) ;; *) cmd statusbar add-tile "$READ_TILE" >/dev/null 2>&1 ;; esac
+    i=$((i + 1))
+    tiles_present || sleep 10
+  done
+  if tiles_present; then
+    touch "$DATA/tiles_added"
+    log "tiles: Extra Dim + Night Light + Reading Mode present in Quick Settings"
+  else
+    log "tiles: add-tile did not stick after $i tries - will retry on next boot (add them from Edit tiles in the meantime)"
+  fi
 fi
 
 # 6) the colour pipeline can be re-initialised late in boot; one more nudge

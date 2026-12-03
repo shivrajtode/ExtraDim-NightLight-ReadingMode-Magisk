@@ -18,7 +18,6 @@
 #   NO_APP=1   skip rebuilding the tile app (use the APK already in module/)
 #   FORCE=1    force-push (only if the repo already holds unrelated history)
 #
-# Made with ❤️ by t.me/Shivraj_editx
 
 set -u
 cd "$(dirname "$0")/.." || exit 1

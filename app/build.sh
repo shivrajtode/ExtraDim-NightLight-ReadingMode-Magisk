@@ -1,6 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # Builds + signs + installs the Extra dim QS tile app entirely inside Termux (no PC).
-# Made with ❤️ by t.me/Shivraj_editx
 #
 #   sh build.sh                 build, sign, install (needs root for the install step)
 #   sh build.sh --no-install    only produce ~/ExtraDimTile.apk
@@ -40,6 +39,11 @@ need javac || need ecj || fail "need javac or ecj (pkg install openjdk-17)"
 need d8 || need dx || fail "need d8 or dx (pkg install dx)"
 
 has_classes() { [ -f "$1" ] && unzip -l "$1" android/service/quicksettings/TileService.class >/dev/null 2>&1; }
+# Note: has_classes only proves TileService is present. Termux's ecj
+# android.jar passes that check yet lacks other classes (e.g. it had no
+# android.app.StatusBarManager in v3.5.1), so the app code must not take a
+# direct compile-time dependency on any API newer than the tile itself —
+# newer APIs are reached through reflection (see SettingsActivity).
 has_res()     { [ -f "$1" ] && unzip -l "$1" resources.arsc >/dev/null 2>&1; }
 
 fetch_sdk_jar() {
@@ -117,12 +121,29 @@ echo "    resources: $RJAR"
 
 echo "[3/6] compiling java"
 SRC=$(find src -name '*.java')
-if need javac; then
-  javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$CJAR" \
-    -d "$OUT/classes" $SRC || fail "javac failed"
-else
-  # Termux's ecj wrapper already passes -7; adding -source/-target makes it error out.
-  ecj -encoding UTF-8 -bootclasspath "$CJAR" -d "$OUT/classes" $SRC || fail "ecj failed"
+compile_java() {
+  if need javac; then
+    javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$CJAR" \
+      -d "$OUT/classes" $SRC
+  else
+    # Termux's ecj wrapper already passes -7; adding -source/-target makes it error out.
+    ecj -encoding UTF-8 -bootclasspath "$CJAR" -d "$OUT/classes" $SRC
+  fi
+}
+if ! compile_java; then
+  # Safety net for a future API the local android.jar lacks (this is what
+  # broke v3.5.1 on-device: Termux's ecj android.jar has TileService but no
+  # StatusBarManager, so javac failed and publish.sh refused a stale APK).
+  # The reflection fix in SettingsActivity should make this unnecessary,
+  # but if compilation ever fails again, retry once with Google's official
+  # SDK android.jar instead of failing outright.
+  if [ "$CJAR" != "$HOME/.android/android.jar" ]; then
+    echo "    javac failed with $CJAR -> retrying with the official SDK android.jar"
+    fetch_sdk_jar && CJAR="$HOME/.android/android.jar" && compile_java \
+      || fail "javac failed"
+  else
+    fail "javac failed"
+  fi
 fi
 
 echo "[4/6] dex"

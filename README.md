@@ -31,11 +31,11 @@ slider allows.
 
 | | |
 |---|---|
-| **Tile** | **Extra dim** — tap to toggle, long-press for intensity |
+| **Tile** | **Extra Dim** — tap to toggle, long-press for intensity |
 | **Commands** | `extradim on [0-100]` · `extradim off` / `toggle` · `extradim level N` |
 | **Test it** | `su -c 'extradim test'` — dims for 3 s, then restores itself |
 | **Battery check** | `su -c 'extradim check'` — does the dim stay on the display controller, or fall back to the GPU? |
-| **Engines** | Native Extra Dim (Android 12+, when the framework reports it available) → SurfaceFlinger colour matrix → backlight scaling → overlay dim tint |
+| **Engines** | Native Extra Dim (Android 12+, verified by activation) → backlight scaling → SurfaceFlinger colour matrix |
 | **Intensity** | 0–100, higher = dimmer. Default curve is non-linear (gamma-safe); the strongest setting scales each colour channel to about 0.29, so it can't black the screen out |
 
 ### 🌇 Night Light — a warm amber screen for the evening
@@ -49,7 +49,7 @@ works even on ROMs whose stock Night Light tile does nothing.
 | **Tile** | **Night Light** — tap to toggle, long-press for warmth |
 | **Commands** | `extradim night` (toggle) · `extradim night on` / `off` · `extradim night-level N` (warmth 0–100) |
 | **Test it** | `su -c 'extradim test night'` — warm screen for a few seconds, then restores |
-| **Engines** | KCAL warm (`kcal 256 230 160` at full warmth) → native Night Light → SurfaceFlinger warm matrix → overlay amber tint |
+| **Engines** | Native Night Light (verified by activation) → KCAL warm (`kcal 256 230 160` at full warmth) → SurfaceFlinger warm matrix → overlay amber tint |
 | **Warmth** | 0–100. At 100 the screen is `256 230 160` (verified amber on tulip); at 50 it is `256 243 208`. Red stays at 256 |
 
 ### 📖 Reading Mode — a grayscale screen for reading
@@ -63,7 +63,7 @@ so it works even on ROMs whose stock reading mode does nothing.
 | **Tile** | **Reading Mode** — tap to toggle |
 | **Commands** | `extradim read` (toggle) · `extradim read on` / `off` |
 | **Test it** | `su -c 'extradim test read'` — grayscale for a few seconds, then restores |
-| **Engines** | KCAL saturation (`kcal_sat 128`) → SurfaceFlinger saturation matrix. **No overlay engine exists for this one** — an overlay tint cannot make a screen grayscale, so on devices where neither KCAL nor SurfaceFlinger works, Reading Mode is unavailable (the tile will say so) |
+| **Engines** | KCAL saturation (`kcal_sat 128`) → SurfaceFlinger saturation matrix. **No overlay engine exists for this one** — an overlay tint cannot make a screen grayscale, so on devices where neither KCAL nor SurfaceFlinger works, Reading Mode is unavailable |
 | **Composes with Night Light** | Reading Mode keeps the current warm `kcal` values, so Night Light + Reading Mode together give a warm grayscale screen |
 
 ---
@@ -90,9 +90,9 @@ so it works even on ROMs whose stock reading mode does nothing.
 
 ## 📲 Install
 
-1. Download **`ExtraDim-NightLight-ReadingMode-v3.5.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
+1. Download **`ExtraDim-NightLight-ReadingMode-v3.5.2.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
 2. **Magisk / KernelSU / APatch → Modules → Install from storage**, pick the zip, reboot.
-3. After boot the **Extra Dim**, **Night Light** and **Reading Mode** tiles are added to Quick Settings (first boot only). Tap one. That's it: no root prompt, nothing to enable under *show system apps*.
+3. After boot the **Extra Dim**, **Night Light** and **Reading Mode** tiles are added to Quick Settings. Tap one. That's it: no root prompt, nothing to enable under *show system apps*.
 
 > [!TIP]
 > Don't want the idle listeners? `touch /data/adb/extradim/no-listener` and reboot. The tiles then fall back to `su`, which needs a root grant (automatic on Magisk, manual on KernelSU/APatch).
@@ -164,7 +164,7 @@ Everything is also on the tiles: **tap** = on/off, **long-press** = intensity / 
 | Extra Dim | 9 (API 28) | SurfaceFlinger | 🧪 expected to work |
 | Extra Dim | 10 – 11 (API 29–30) | SurfaceFlinger | ✅ verified on Android 11 |
 | Extra Dim | 12 – 17+ (API 31+) | **Native** when the framework reports Extra Dim as available, otherwise SurfaceFlinger | 🧪 expected to work |
-| Night Light + Reading Mode | Redmi Note 6 Pro (tulip), InfinityX 3.12, Android 16 (API 36) | **KCAL** (warm + grayscale), backlight for Extra Dim | ✅ verified on real hardware — NightKCAL v1.0 confirmed working 2026-12-02; the unified v3.5 build is verified on VM only so far |
+| Night Light + Reading Mode | Redmi Note 6 Pro (tulip), InfinityX 3.12, Android 16 (API 36) | **KCAL** (warm + grayscale), backlight for Extra Dim | ✅ verified on real hardware — NightKCAL v1.0 confirmed working 2026-12-02; the unified v3.5.2 build is verified on VM only so far |
 | Night Light + Reading Mode | Samsung, One UI (API 31+) | SurfaceFlinger for both; native Night Light if the framework has it; **KCAL is absent on stock Samsung kernels** | 🧪 expected, **not tested on real Samsung hardware** |
 | Night Light | Generic device with no working engine | Overlay fallback (amber tint only) | 🧪 expected to work |
 | Reading Mode | Generic device with no working engine | **Unavailable** — an overlay cannot do grayscale | — |
@@ -177,7 +177,7 @@ Everything is also on the tiles: **tap** = on/off, **long-press** = intensity / 
 
 **Samsung / One UI:** stock Samsung kernels have no KCAL sysfs, so Night Light and Reading Mode cannot use the KCAL path there. What usually works instead is the SurfaceFlinger colour matrix (the same path as Extra Dim), and on many One UI builds the stock Night Light is present anyway. The module adds its **own** Night Light and Reading Mode tiles — it does **not** patch the framework or SystemUI, so it cannot fix or force the stock Night Light. Samsung support is expected from the engine logic, but it has **not been tested on real Samsung hardware** — please report what you see.
 
-**Devices with no working engine:** if KCAL, native, SurfaceFlinger and backlight all fail, the module falls back to a plain overlay for Night Light (amber tint) and Extra Dim (dim tint). Grayscale cannot be done with an overlay, so Reading Mode is unavailable on those devices. The overlay needs *Draw over other apps* granted once to the tile app.
+**Devices with no working engine:** if KCAL, native and SurfaceFlinger all fail, Night Light falls back to a plain amber overlay tint. Grayscale cannot be done with an overlay, so Reading Mode is unavailable on those devices. The overlay needs *Draw over other apps* granted once to the tile app; the permission is only requested in that case.
 
 ## 🔍 How it works
 
@@ -241,7 +241,7 @@ On the Redmi Note 6 Pro (InfinityX 3.12, Android 16) the stock Night Light and R
 
 - **Not tested on real Samsung hardware.** Samsung support (SurfaceFlinger / native Night Light, no KCAL) is expected from the engine logic only. If you try it on a Samsung, please report the result.
 - The no-grant path needs `inotifyd` or `mkfifo` (toybox or the manager's busybox); if neither works the tile falls back to `su`.
-- Verified on Android 11 with Magisk, and on the Redmi Note 6 Pro (tulip, InfinityX 3.12, Android 16) for the KCAL Night Light / Reading Mode path via NightKCAL v1.0. The unified v3.5 build itself is verified on VM only so far (see the table above).
+- Verified on Android 11 with Magisk, and on the Redmi Note 6 Pro (tulip, InfinityX 3.12, Android 16) for the KCAL Night Light / Reading Mode path via NightKCAL v1.0. The unified v3.5.2 build itself is verified on VM only so far (see the table above).
 
 ## ❓ FAQ
 
@@ -287,7 +287,7 @@ That is a ROM service (usually LiveDisplay on Lineage-based ROMs) re-applying th
 <details>
 <summary><b>The tiles don't appear in Quick Settings</b></summary>
 
-They are added on first boot only. If you removed one, add it back from the Quick Settings edit screen (pull down twice → edit → drag **Extra dim**, **Night Light** or **Reading Mode** in). If none of the three is listed at all, check the tile app is installed: `su -c 'pm path com.extradim.tile'` should print a path under `/system/app/ExtraDimTile/`. If it doesn't, re-flash the module zip and reboot.
+They are added at boot until all three are present. If one is missing, open the Extra Dim app and tap **Add tiles to Quick Settings**, or add it from the Quick Settings edit screen (pull down twice → edit → drag **Extra Dim**, **Night Light** or **Reading Mode** in). If none of the three is listed at all, check the tile app is installed: `su -c 'pm path com.extradim.tile'` should print a path under `/system/app/ExtraDimTile/`. If it doesn't, re-flash the module zip and reboot.
 </details>
 
 <details>
@@ -329,7 +329,7 @@ They have no command to grant root to an app from a module (this is a [long-stan
 ## 🛠️ Build from source (Termux, no PC needed)
 
 ```sh
-bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.5.zip
+bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.5.2.zip
 bash tools/build.sh --app      # rebuild the tile app from app/ first (needs the Termux build tools)
 sh app/build.sh --no-install   # only the APK -> ~/ExtraDimTile.apk
 bash tools/publish.sh          # build, push to GitHub and publish a release
@@ -343,6 +343,6 @@ Research notes and links to the AOSP sources this is based on are in [docs/HOW-I
 
 <div align="center">
 
-<sub>Made with ❤️ by <a href="https://t.me/Shivraj_editx">t.me/Shivraj_editx</a></sub>
+<sub>Author: Shivraj (shivrajtode)</sub>
 
 </div>

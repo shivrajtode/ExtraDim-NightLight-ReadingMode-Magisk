@@ -6,7 +6,6 @@
 # backlight slider, a late colour-pipeline reset) reverted it — the KCAL probe
 # showed a ~3 s revert, so a one-shot write is not enough. Cheap: the helper
 # only rewrites KCAL when it drifted.
-# Made with ❤️ by t.me/Shivraj_editx
 MODDIR=${0%/*}
 DATA=${EXTRADIM_DATA:-${NIGHTKCAL_DATA:-/data/adb/extradim}}
 while [ -f "$DATA/watch_on" ]; do

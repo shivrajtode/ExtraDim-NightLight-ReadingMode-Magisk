@@ -1,7 +1,7 @@
 id=extradim
 name=Extra Dim, Night Light & Reading Mode
-version=v3.5
-versionCode=11
+version=v3.5.2
+versionCode=13
 author=Shivraj_editx
-description=Extra Dim, Night Light & Reading Mode for ROMs that lack them, Android 8 to 17+: root helper + bundled Quick Settings tiles, auto-detects the working engine (native, KCAL, SurfaceFlinger or backlight), works on Magisk, KernelSU and APatch without a root grant. Made with ❤️ by t.me/Shivraj_editx
+description=Extra Dim, Night Light and Reading Mode tiles for ROMs that lack them. Auto-detects the working engine per feature (native, KCAL, backlight, SurfaceFlinger). Android 8-17+, Magisk / KernelSU / APatch.
 updateJson=https://raw.githubusercontent.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/main/update.json

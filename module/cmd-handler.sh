@@ -2,7 +2,6 @@
 # Called by inotifyd as:  cmd-handler.sh EVENTS DIR [FILE]
 # Runs ONE whitelisted Extra Dim command that the tile app dropped into its own private folder
 # (only that app can write there), then deletes the file so the app knows it is finished.
-# Made with ❤️ by t.me/Shivraj_editx
 MODDIR=${0%/*}
 DIR=$2
 [ "$3" = "cmd" ] || exit 0
