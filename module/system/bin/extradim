@@ -38,7 +38,10 @@
 #   extradim boot         restore persisted modes after a restart (service.sh calls this)
 #   extradim reapply      re-apply the saved state now (the watcher calls this)
 #   extradim reset        turn everything off and restore the panel defaults
-#   extradim diag [probe] print a diagnostic report - paste it when something doesn't work
+#   extradim diag [probe|tiles] print a diagnostic report - paste it when something doesn't work
+#   extradim diag tiles    tiles only: app installed? tiles in Quick Settings? listener alive?
+#   extradim fix-tiles     add the three tiles now (add-tile, then the stored tile list as fallback)
+#   extradim status-json   machine-readable status for the WebUI (no parsing of human text)
 #
 # Optional tuning: /data/adb/extradim/config   (KEY=VALUE lines)
 #   ENGINE=auto|sf|backlight      force the dim engine (default auto)
@@ -893,6 +896,132 @@ migrate_legacy() {
   touch "$DATA/migrated"
 }
 
+# ---------------------------------------------------------------- Quick Settings tiles
+# Why this exists: v3.5 wrote $DATA/tiles_added even when `cmd statusbar
+# add-tile` failed silently, so on every later update the boot script saw the
+# marker and never retried - only the Extra Dim tile carried over from v3.4
+# ever appeared. v3.6 fixes that three ways: the marker is validated on
+# every boot (a stale marker is deleted and the tiles are retried), add-tile
+# output and exit codes are logged instead of sent to /dev/null, and if
+# add-tile still does not stick, the stored tile list
+# (settings secure sysui_qs_tiles) is written directly - that list is what
+# SystemUI actually reads. `extradim fix-tiles` runs the same code on
+# demand, from a shell, from the WebUI, or from the manager's Action button.
+PKG_TILE=com.extradim.tile
+TILE_DIM=$PKG_TILE/$PKG_TILE.DimTileService
+TILE_NIGHT=$PKG_TILE/$PKG_TILE.NightTileService
+TILE_READ=$PKG_TILE/$PKG_TILE.ReadTileService
+
+tiles_list() { settings get secure sysui_qs_tiles 2>/dev/null; }
+tile_present() { # $1 = component, e.g. com.extradim.tile/com.extradim.tile.DimTileService
+  case "$(tiles_list)" in *"custom($1)"*) return 0 ;; *) return 1 ;; esac
+}
+tiles_all_present() {
+  tile_present "$TILE_DIM" && tile_present "$TILE_NIGHT" && tile_present "$TILE_READ"
+}
+tiles_report() {
+  echo "dim=$(tile_present "$TILE_DIM" && echo yes || echo no) night=$(tile_present "$TILE_NIGHT" && echo yes || echo no) read=$(tile_present "$TILE_READ" && echo yes || echo no)"
+}
+
+diag_tiles() {
+  echo "== tiles diag =="
+  echo "module  : $(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null) / app_version $(cat "$MODDIR/app_version" 2>/dev/null)"
+  echo "tile app: $(pm path $PKG_TILE 2>/dev/null | head -n 1 || echo NOT INSTALLED)"
+  echo "  uid   : $(stat -c %u /data/data/$PKG_TILE 2>/dev/null || echo unknown)"
+  dumpsys package $PKG_TILE 2>/dev/null | grep -m2 -E 'versionName|versionCode' | sed 's/^ */  /'
+  echo "  services registered (query-services QS_TILE):"
+  cmd package query-services -a android.service.quicksettings.action.QS_TILE 2>/dev/null \
+    | grep -i extradim | sed 's/^ */  /' || echo "  (none listed - the app is not installed, or its TileServices are not registered)"
+  echo "sysui_qs_tiles: $(tiles_list)"
+  echo "present : $(tiles_report)"
+  if [ -f "$DATA/tiles_added" ]; then
+    if tiles_all_present; then echo "marker  : $DATA/tiles_added exists, tiles present (ok)"; else echo "marker  : $DATA/tiles_added exists but tiles are MISSING - STALE (v3.5 bug, fix-tiles removes it)"; fi
+  else
+    echo "marker  : none (tiles will be added on next boot / by fix-tiles)"
+  fi
+  echo "boot.log tiles lines:"
+  grep -i -E 'tile' "$DATA/boot.log" 2>/dev/null | tail -n 10 | sed 's/^/  /' || echo "  (no boot.log yet - reboot once after flashing)"
+  DE=/data/user_de/0/$PKG_TILE/files
+  echo "listener: dir $(ls -ld "$DE" 2>/dev/null || echo missing)"
+  echo "  marker: $(cat "$DE/.listener" 2>/dev/null || echo none)"
+  echo "  procs : $( (ps -A 2>/dev/null || ps 2>/dev/null) | grep -E 'inotifyd|fifo-loop' | grep -v grep | head -n 3 | tr -s ' ' | tr '\n' ';')"
+  echo "  last cmd: $(cat "$DATA/last-command" 2>/dev/null || echo none)"
+  echo "== end =="
+}
+
+fix_tiles() {
+  echo "== fix-tiles =="
+  if ! pm path "$PKG_TILE" >/dev/null 2>&1; then
+    echo "tile app: NOT INSTALLED (pm path $PKG_TILE failed)"
+    echo "  apk in module: $(ls -l "$MODDIR/system/app/ExtraDimTile/ExtraDimTile.apk" 2>/dev/null || echo missing)"
+    echo "  fix: reflash the module zip and reboot - the app is a system app, it only appears after a reboot"
+    return 1
+  fi
+  echo "tile app: $(pm path "$PKG_TILE" 2>/dev/null | head -n 1)"
+  if [ -f "$DATA/tiles_added" ] && ! tiles_all_present; then
+    echo "stale marker: $DATA/tiles_added exists but tiles are missing - removing it and retrying"
+    rm -f "$DATA/tiles_added"
+  fi
+  i=0
+  while [ "$i" -lt 2 ] && ! tiles_all_present; do
+    i=$((i + 1))
+    for t in "$TILE_DIM" "$TILE_NIGHT" "$TILE_READ"; do
+      if ! tile_present "$t"; then
+        out=$(cmd statusbar add-tile "$t" 2>&1); rc=$?
+        echo "  add-tile $t -> exit $rc${out:+: $out}"
+      fi
+    done
+    tiles_all_present || sleep 2
+  done
+  if ! tiles_all_present; then
+    echo "add-tile did not stick - trying the stored tile list directly"
+    cur=$(tiles_list)
+    case "$cur" in ''|'null') new="" ;; *) new="$cur" ;; esac
+    for t in "$TILE_DIM" "$TILE_NIGHT" "$TILE_READ"; do
+      if ! tile_present "$t"; then
+        case "$new" in '') new="custom($t)" ;; *) new="$new,custom($t)" ;; esac
+      fi
+    done
+    settings put secure sysui_qs_tiles "$new" 2>&1
+    echo "  settings put secure sysui_qs_tiles -> $new"
+    sleep 2
+  fi
+  echo "sysui_qs_tiles now: $(tiles_list)"
+  if tiles_all_present; then
+    touch "$DATA/tiles_added"
+    echo "tiles: OK - Extra Dim + Night Light + Reading Mode are in Quick Settings"
+    return 0
+  fi
+  echo "tiles: STILL MISSING - $(tiles_report)"
+  echo "  check Quick Settings > Edit tiles: if they are listed there, drag them in by hand once;"
+  echo "  if they are not listed at all, the tile app is not installed - run: extradim diag tiles"
+  return 1
+}
+
+status_json() {
+  tiles=$(tiles_list)
+  d=0; n=0; r=0
+  tile_present "$TILE_DIM" && d=1
+  tile_present "$TILE_NIGHT" && n=1
+  tile_present "$TILE_READ" && r=1
+  all=0; [ "$d" = 1 ] && [ "$n" = 1 ] && [ "$r" = 1 ] && all=1
+  kp=0; kcal_present && kp=1
+  DE=/data/user_de/0/$PKG_TILE/files
+  marker=$(cat "$DE/.listener" 2>/dev/null || echo none)
+  running=0
+  (ps -A 2>/dev/null || ps 2>/dev/null) | grep -E 'inotifyd|fifo-loop' | grep -q -v grep && running=1
+  printf '{\n'
+  printf '  "module": "%s",\n' "$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null)"
+  printf '  "app_version": %s,\n' "$(cat "$MODDIR/app_version" 2>/dev/null || echo 0)"
+  printf '  "dim": {"on": %s, "level": %s, "persist": %s, "engine": "%s"},\n' "$ON" "$LEVEL" "$PERSIST" "$(dim_engine_eff 2>/dev/null || echo "$ENG")"
+  printf '  "night": {"on": %s, "level": %s, "persist": %s, "engine": "%s"},\n' "$NIGHT" "$NIGHT_LEVEL" "$NIGHT_PERSIST" "$(night_engine_eff)"
+  printf '  "read": {"on": %s, "persist": %s, "engine": "%s"},\n' "$READ" "$READ_PERSIST" "$(read_engine_eff)"
+  printf '  "kcal": {"present": %s},\n' "$kp"
+  printf '  "tiles": {"dim": %s, "night": %s, "read": %s, "all": %s, "list": "%s"},\n' "$d" "$n" "$r" "$all" "$tiles"
+  printf '  "listener": {"marker": "%s", "running": %s}\n' "$marker" "$running"
+  printf '}\n'
+}
+
 case "$1" in
   on)
     if [ -n "$2" ]; then num "$2"; LEVEL=$2; fi
@@ -1038,7 +1167,12 @@ case "$1" in
     set_engine_config "$2"
     set_config DIM_ENGINE "$2"
     echo "engine set to $2" ;;
+  fix-tiles)
+    fix_tiles ;;
+  status-json)
+    status_json ;;
   diag)
+    if [ "$2" = "tiles" ]; then diag_tiles; exit 0; fi
     PKG=com.extradim.tile
     DE=/data/user_de/0/$PKG/files
     echo "== Extra Dim diag =="

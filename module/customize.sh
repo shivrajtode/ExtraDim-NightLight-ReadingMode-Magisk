@@ -6,7 +6,7 @@ API=${API:-$(getprop ro.build.version.sdk)}
 
 ui_print "*********************************************"
 ui_print "   Extra Dim + Night Light + Reading Mode"
-ui_print "   v3.5.2"
+ui_print "   v3.6"
 ui_print "*********************************************"
 
 if ! [ "$API" -ge 26 ] 2>/dev/null; then
@@ -34,6 +34,8 @@ set_perm "$MODPATH/bl-handler.sh" 0 0 0755
 set_perm "$MODPATH/kcal-handler.sh" 0 0 0755
 set_perm "$MODPATH/watch.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755
+set_perm "$MODPATH/action.sh" 0 0 0755
+set_perm "$MODPATH/tile-diag.sh" 0 0 0755
 
 # Tile app v1.2+ talks to the module's idle listener (no root grant needed, any manager). Older builds
 # only know "su": fine on Magisk (granted automatically), but not on KernelSU/APatch.
@@ -75,5 +77,7 @@ else
 fi
 
 ui_print "- Nothing in framework/SystemUI is patched; one idle listener, no polling"
-ui_print "- Reboot, then the three tiles are added to Quick Settings (first boot only)"
+ui_print "- Reboot, then the three tiles are added to Quick Settings (every boot until all three are present)"
+ui_print "- Settings live in the module WebUI (root manager -> Modules -> Extra Dim -> WebUI)"
+ui_print "- If a tile is missing: su -c 'extradim fix-tiles'  (or run tile-diag.sh to see why)"
 ui_print "- Quick test after reboot:  su -c 'extradim test night'   (if it misbehaves: su -c 'extradim diag')"

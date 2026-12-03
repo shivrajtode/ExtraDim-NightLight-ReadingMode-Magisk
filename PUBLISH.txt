@@ -1,4 +1,4 @@
-PUBLISH Extra Dim, Night Light & Reading Mode v3.5.2 — from Termux
+PUBLISH Extra Dim, Night Light & Reading Mode v3.6 — from Termux
 =====================================================================
 Repo: ExtraDim-NightLight-ReadingMode-Magisk
 
@@ -19,22 +19,24 @@ Repo: ExtraDim-NightLight-ReadingMode-Magisk
 
 3) What publish.sh does, automatically — no manual release step:
    - rebuilds the tile app from app/ (java + vector drawables ic_*.xml),
-     v1.5.1 with the three tiles and the launcher icon; it FAILS instead of shipping a stale APK
+     v1.6, tiles-only (no launcher icon, settings are in the WebUI); it FAILS instead of shipping a stale APK
      if that rebuild fails (skip it only with: NO_APP=1 bash tools/publish.sh)
-   - builds dist/ExtraDim-NightLight-ReadingMode-v3.5.2.zip
+   - builds dist/ExtraDim-NightLight-ReadingMode-v3.6.zip
    - regenerates update.json for the new repo name
    - commits, pushes to shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk
-   - publishes release v3.5.2 with the zip attached
+   - publishes release v3.6 with the zip attached
    Safe to re-run: it updates instead of duplicating.
 
-4) FLASH FIRST, PUBLISH SECOND: v3.5.2 is verified on VM only so far
+4) FLASH FIRST, PUBLISH SECOND: v3.6 is verified on VM only so far
    (the KCAL path was confirmed on real tulip hardware as NightKCAL v1.0,
    2026-12-02; the backlight dim engine was confirmed on tulip in v3.4).
    Before publishing, flash the module zip from dist/, reboot, and run:
    su -c 'extradim detect' and su -c 'extradim test night'
    / su -c 'extradim test read'. Check all three tiles are in Quick
-   Settings and the Extra Dim tile holds the dim. If anything misbehaves,
-   paste su -c 'extradim diag probe' and fix it before running publish.sh.
+   Settings and the Extra Dim tile holds the dim, and open the module
+   WebUI in the root manager to check the settings page loads. If a tile
+   is missing, run su -c 'sh /data/adb/modules/extradim/tile-diag.sh'
+   and paste /data/adb/extradim/tile-diag.txt before running publish.sh.
 
 5) If publish.sh asks something or fails, read what it says and re-run it.
    Do NOT force-push without reading — re-run plain, or with FORCE=1 only if

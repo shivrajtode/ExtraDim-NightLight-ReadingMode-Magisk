@@ -90,7 +90,7 @@ so it works even on ROMs whose stock reading mode does nothing.
 
 ## 📲 Install
 
-1. Download **`ExtraDim-NightLight-ReadingMode-v3.5.2.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
+1. Download **`ExtraDim-NightLight-ReadingMode-v3.6.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
 2. **Magisk / KernelSU / APatch → Modules → Install from storage**, pick the zip, reboot.
 3. After boot the **Extra Dim**, **Night Light** and **Reading Mode** tiles are added to Quick Settings. Tap one. That's it: no root prompt, nothing to enable under *show system apps*.
 
@@ -164,7 +164,7 @@ Everything is also on the tiles: **tap** = on/off, **long-press** = intensity / 
 | Extra Dim | 9 (API 28) | SurfaceFlinger | 🧪 expected to work |
 | Extra Dim | 10 – 11 (API 29–30) | SurfaceFlinger | ✅ verified on Android 11 |
 | Extra Dim | 12 – 17+ (API 31+) | **Native** when the framework reports Extra Dim as available, otherwise SurfaceFlinger | 🧪 expected to work |
-| Night Light + Reading Mode | Redmi Note 6 Pro (tulip), InfinityX 3.12, Android 16 (API 36) | **KCAL** (warm + grayscale), backlight for Extra Dim | ✅ verified on real hardware — NightKCAL v1.0 confirmed working 2026-12-02; the unified v3.5.2 build is verified on VM only so far |
+| Night Light + Reading Mode | Redmi Note 6 Pro (tulip), InfinityX 3.12, Android 16 (API 36) | **KCAL** (warm + grayscale), backlight for Extra Dim | ✅ verified on real hardware — NightKCAL v1.0 confirmed working 2026-12-02; the unified v3.6 build is verified on VM only so far |
 | Night Light + Reading Mode | Samsung, One UI (API 31+) | SurfaceFlinger for both; native Night Light if the framework has it; **KCAL is absent on stock Samsung kernels** | 🧪 expected, **not tested on real Samsung hardware** |
 | Night Light | Generic device with no working engine | Overlay fallback (amber tint only) | 🧪 expected to work |
 | Reading Mode | Generic device with no working engine | **Unavailable** — an overlay cannot do grayscale | — |
@@ -241,7 +241,7 @@ On the Redmi Note 6 Pro (InfinityX 3.12, Android 16) the stock Night Light and R
 
 - **Not tested on real Samsung hardware.** Samsung support (SurfaceFlinger / native Night Light, no KCAL) is expected from the engine logic only. If you try it on a Samsung, please report the result.
 - The no-grant path needs `inotifyd` or `mkfifo` (toybox or the manager's busybox); if neither works the tile falls back to `su`.
-- Verified on Android 11 with Magisk, and on the Redmi Note 6 Pro (tulip, InfinityX 3.12, Android 16) for the KCAL Night Light / Reading Mode path via NightKCAL v1.0. The unified v3.5.2 build itself is verified on VM only so far (see the table above).
+- Verified on Android 11 with Magisk, and on the Redmi Note 6 Pro (tulip, InfinityX 3.12, Android 16) for the KCAL Night Light / Reading Mode path via NightKCAL v1.0. The unified v3.6 build itself is verified on VM only so far (see the table above).
 
 ## ❓ FAQ
 
@@ -287,7 +287,7 @@ That is a ROM service (usually LiveDisplay on Lineage-based ROMs) re-applying th
 <details>
 <summary><b>The tiles don't appear in Quick Settings</b></summary>
 
-They are added at boot until all three are present. If one is missing, open the Extra Dim app and tap **Add tiles to Quick Settings**, or add it from the Quick Settings edit screen (pull down twice → edit → drag **Extra Dim**, **Night Light** or **Reading Mode** in). If none of the three is listed at all, check the tile app is installed: `su -c 'pm path com.extradim.tile'` should print a path under `/system/app/ExtraDimTile/`. If it doesn't, re-flash the module zip and reboot.
+They are added on every boot until all three are present. If one is missing, run `su -c 'extradim fix-tiles'` (or tap **Fix tiles** in the module WebUI, or the manager's Action button) — it tries `cmd statusbar add-tile` and, if that does not stick, writes the stored tile list directly. To see why they are missing, run `su -c 'sh /data/adb/modules/extradim/tile-diag.sh'` and paste `/data/adb/extradim/tile-diag.txt`. If none of the three is listed in Quick Settings > Edit tiles at all, check the tile app is installed: `su -c 'pm path com.extradim.tile'` should print a path under `/system/app/ExtraDimTile/`. If it doesn't, re-flash the module zip and reboot. Note: v3.5 wrote a "tiles added" marker even when add-tile failed, so upgrading from v3.5 left the tiles unretried — v3.6 validates that marker on every boot and retries.
 </details>
 
 <details>
@@ -329,13 +329,13 @@ They have no command to grant root to an app from a module (this is a [long-stan
 ## 🛠️ Build from source (Termux, no PC needed)
 
 ```sh
-bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.5.2.zip
+bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.6.zip
 bash tools/build.sh --app      # rebuild the tile app from app/ first (needs the Termux build tools)
 sh app/build.sh --no-install   # only the APK -> ~/ExtraDimTile.apk
 bash tools/publish.sh          # build, push to GitHub and publish a release
 ```
 
-Repo layout: `module/` (what Magisk flashes) · `app/` (tile app source: three TileServices + SettingsActivity) · `tools/` (build + publish + make-repo-zip) · `docs/` · `assets/` (banner.svg / banner.png, icon, social preview).
+Repo layout: `module/` (what Magisk flashes, incl. `webroot/` WebUI, `action.sh`, `tile-diag.sh`) · `app/` (tiles-only app source: three TileServices + OverlayService) · `tools/` (build + publish + make-repo-zip) · `docs/` · `assets/` (banner.svg / banner.png, icon, social preview).
 
 ## 🙏 Credits
 

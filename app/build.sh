@@ -43,7 +43,9 @@ has_classes() { [ -f "$1" ] && unzip -l "$1" android/service/quicksettings/TileS
 # android.jar passes that check yet lacks other classes (e.g. it had no
 # android.app.StatusBarManager in v3.5.1), so the app code must not take a
 # direct compile-time dependency on any API newer than the tile itself —
-# newer APIs are reached through reflection (see SettingsActivity).
+# newer APIs must not be referenced directly: the tile app is built
+# against whatever android.jar Termux ships, and that jar is incomplete
+# (v3.5.1 failed on-device because it had no StatusBarManager).
 has_res()     { [ -f "$1" ] && unzip -l "$1" resources.arsc >/dev/null 2>&1; }
 
 fetch_sdk_jar() {
@@ -134,9 +136,9 @@ if ! compile_java; then
   # Safety net for a future API the local android.jar lacks (this is what
   # broke v3.5.1 on-device: Termux's ecj android.jar has TileService but no
   # StatusBarManager, so javac failed and publish.sh refused a stale APK).
-  # The reflection fix in SettingsActivity should make this unnecessary,
-  # but if compilation ever fails again, retry once with Google's official
-  # SDK android.jar instead of failing outright.
+  # The tiles-only app (v3.6, no SettingsActivity) should make this
+  # unnecessary, but if compilation ever fails again, retry once with
+  # Google's official SDK android.jar instead of failing outright.
   if [ "$CJAR" != "$HOME/.android/android.jar" ]; then
     echo "    javac failed with $CJAR -> retrying with the official SDK android.jar"
     fetch_sdk_jar && CJAR="$HOME/.android/android.jar" && compile_java \

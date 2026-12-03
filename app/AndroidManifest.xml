@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.extradim.tile"
-    android:versionCode="7"
-    android:versionName="1.5.1">
+    android:versionCode="8"
+    android:versionName="1.6">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -55,19 +55,8 @@
         <service
             android:name=".OverlayService"
             android:exported="false" />
-
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="true"
-            android:label="Extra Dim"
-            android:theme="@android:style/Theme.DeviceDefault">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
-            </intent-filter>
-        </activity>
+        <!-- No launcher activity: this app is tiles only. Settings live in
+             the module WebUI (module/webroot/index.html), which runs as root
+             inside the root manager and talks to the helper directly. -->
     </application>
 </manifest>

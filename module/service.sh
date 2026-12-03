@@ -119,36 +119,17 @@ else
   log "tile app: not installed (pm path failed)"
 fi
 
-# 5) Put all three tiles into Quick Settings. This runs on every boot until
-#    all three are present: `cmd statusbar add-tile` can fail silently (for
-#    example when SystemUI is not ready yet), and the old code wrote the
-#    marker even when it had failed, so Night Light and Reading Mode never
-#    appeared and only the Extra Dim tile carried over from v3.4 was shown.
-#    Presence is verified against the stored tile list, so removing a tile
-#    later still sticks once all three were added.
-tiles_present() {
-  tiles=$(settings get secure sysui_qs_tiles 2>/dev/null)
-  [ -n "$tiles" ] || return 1
-  printf '%s' "$tiles" | grep -F -q "custom($DIM_TILE)" \
-    && printf '%s' "$tiles" | grep -F -q "custom($NIGHT_TILE)" \
-    && printf '%s' "$tiles" | grep -F -q "custom($READ_TILE)"
-}
-if [ ! -f "$DATA/tiles_added" ] && pm path "$PKG" >/dev/null 2>&1; then
-  i=0
-  until tiles_present || [ "$i" -ge 5 ]; do
-    tiles=$(settings get secure sysui_qs_tiles 2>/dev/null)
-    case "$tiles" in *"custom($DIM_TILE)"*) ;; *) cmd statusbar add-tile "$DIM_TILE" >/dev/null 2>&1 ;; esac
-    case "$tiles" in *"custom($NIGHT_TILE)"*) ;; *) cmd statusbar add-tile "$NIGHT_TILE" >/dev/null 2>&1 ;; esac
-    case "$tiles" in *"custom($READ_TILE)"*) ;; *) cmd statusbar add-tile "$READ_TILE" >/dev/null 2>&1 ;; esac
-    i=$((i + 1))
-    tiles_present || sleep 10
-  done
-  if tiles_present; then
-    touch "$DATA/tiles_added"
-    log "tiles: Extra Dim + Night Light + Reading Mode present in Quick Settings"
-  else
-    log "tiles: add-tile did not stick after $i tries - will retry on next boot (add them from Edit tiles in the meantime)"
-  fi
+# 5) Put all three tiles into Quick Settings. This runs on EVERY boot, not
+#    just the first: v3.5 wrote the "tiles added" marker even when add-tile
+#    failed, so later updates never retried and only the Extra Dim tile
+#    carried over. `extradim fix-tiles` validates the marker (a stale one is
+#    deleted and the tiles are retried), logs every add-tile exit code
+#    instead of sending it to /dev/null, and falls back to writing the
+#    stored tile list directly if add-tile does not stick.
+if pm path "$PKG" >/dev/null 2>&1; then
+  sh "$MODDIR/system/bin/extradim" fix-tiles >> "$DATA/boot.log" 2>&1 || log "tiles: fix-tiles did not finish clean - see boot.log above, or run: su -c 'extradim fix-tiles'"
+else
+  log "tiles: tile app not installed (pm path failed) - fix-tiles skipped"
 fi
 
 # 6) the colour pipeline can be re-initialised late in boot; one more nudge

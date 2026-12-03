@@ -48,7 +48,7 @@ Three engines, picked automatically on every call and verified by `extradim dete
 
 **State and restarts.** The helper keeps `/data/adb/extradim/state` and mirrors `extradim_on / _level / _persist / _boot`, the Night Light / Reading Mode state, and the detected engines (`extradim_night_engine`, `extradim_read_engine`, `extradim_detect_summary`) to the secure settings so the tile app can read them without root. `Settings.Global boot_count` changes on every restart: a dim from an earlier boot reads as off immediately, unless *Keep on after restart* is set. Android 8–11 additionally mirror AOSP's key names for tile app v1.0.
 
-**Tile app.** A `TileService` plus a settings activity (`QS_TILE_PREFERENCES`). On a tap or slider release it sends one command to the helper (see section 4). It ships as a systemless system app (module overlay, no `pm install`). The boot script adds the three tiles to Quick Settings with `cmd statusbar add-tile`, verifies them against the stored tile list, and retries on the next boot until all three are present. The settings screen can also add a missing tile through the system prompt (Android 13+).
+**Tile app.** Three `TileService`s and nothing else — no launcher, no settings activity. On a tap it sends one command to the helper (see section 4). It ships as a systemless system app (module overlay, no `pm install`). **Settings live in the module WebUI** (`module/webroot/index.html`): the root manager opens it in a WebView and injects `ksu.exec`, so the page runs helper commands as root directly — no root grant for the app, no listener, no overlay prompt to change a setting. The WebUI also has **Fix tiles** and **Run diagnostics** buttons. The boot script adds the three tiles on every boot with `extradim fix-tiles`: it validates the "tiles added" marker (v3.5 wrote it even when add-tile failed, so a stale marker is deleted and the tiles are retried), logs every `cmd statusbar add-tile` exit code, and if add-tile does not stick it writes the stored tile list (`settings secure sysui_qs_tiles`) directly.
 
 **Battery check.** `extradim check` counts layers that SurfaceFlinger hands to the display controller (`DEVICE`) versus composes on the GPU (`CLIENT`) in `dumpsys SurfaceFlinger`, before and with the dim. It is a heuristic, not a guarantee.
 
@@ -79,7 +79,7 @@ It has a limit: a display HAL can declare that it handles colour transforms for 
 - Re-tuning auto-brightness for the dim.
 - A config-overlay route for Android 12+ (flipping `config_setColorTransformAccelerated`). It is ROM-specific and only valid if the HWC really can offload the transform.
 - Confirming the no-grant path on more KernelSU and APatch devices (it has been seen working on KernelSU-family ksud 4.2 / Android 16).
-- Confirming the unified v3.5.2 build on real hardware beyond the NightKCAL v1.0 tulip test, and on a real Samsung device.
+- Confirming the unified v3.6 build on real hardware beyond the NightKCAL v1.0 tulip test, and on a real Samsung device.
 
 ## 7. Night Light, Reading Mode and auto-detect
 

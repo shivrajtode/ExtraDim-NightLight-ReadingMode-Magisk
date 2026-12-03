@@ -4,9 +4,9 @@ import android.content.Context;
 import android.provider.Settings;
 
 /**
- * State for Night Light / Reading Mode, shared by both tiles and the settings
- * activity. Read from Settings.Secure (no root). Extra Dim state lives in
- * DimTileService, not here.
+ * State for Night Light / Reading Mode, shared by both tiles (the WebUI
+ * reads the same state through `extradim status-json`). Read from
+ * Settings.Secure (no root). Extra Dim state lives in DimTileService.
  *
  * Detection contract with the root helper: the helper cannot hand the app a
  * file (the app cannot read /data/adb), so after every boot / probe the helper
@@ -90,7 +90,7 @@ final class State {
         return ENGINE_OVERLAY.equals(nightEngine(c));
     }
 
-    /** Human-readable detection summary for the settings screen. */
+    /** Human-readable detection summary (shown by the WebUI). */
     static String detectSummary(Context c) {
         String s = secureString(c, KEY_DETECT_SUMMARY, null);
         if (s != null && s.trim().length() > 0) {

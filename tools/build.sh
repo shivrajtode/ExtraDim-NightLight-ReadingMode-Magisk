@@ -19,8 +19,8 @@ if [ "${1:-}" = "--app" ]; then
     cp "$HOME/ExtraDimTile.apk" module/system/app/ExtraDimTile/ExtraDimTile.apk
     sed -n 's/.*android:versionCode="\([0-9][0-9]*\)".*/\1/p' app/AndroidManifest.xml | head -n 1 > module/app_version
     echo "✔ tile app rebuilt (versionCode $(cat module/app_version))"
-    if [ "$(cat module/app_version)" != "7" ]; then
-      echo "✘ expected tile app versionCode 7 (v1.5.1), got $(cat module/app_version)" >&2
+    if [ "$(cat module/app_version)" != "8" ]; then
+      echo "✘ expected tile app versionCode 8 (v1.6), got $(cat module/app_version)" >&2
       exit 1
     fi
   else
@@ -48,7 +48,7 @@ cp -a module/. "$STAGE/"
 if grep -q '{{' "$STAGE/module.prop"; then sed -i '/{{/d' "$STAGE/module.prop"; fi
 if grep -q '{{' "$STAGE/README.txt"; then sed -i '/{{/d' "$STAGE/README.txt"; fi
 for f in system/bin/extradim system/bin/nightkcal watch.sh kcal-handler.sh bl-handler.sh \
-         cmd-handler.sh fifo-loop.sh service.sh uninstall.sh customize.sh \
+         cmd-handler.sh fifo-loop.sh service.sh uninstall.sh customize.sh action.sh tile-diag.sh \
          META-INF/com/google/android/update-binary; do
   if [ -f "$STAGE/$f" ]; then
     chmod 755 "$STAGE/$f"

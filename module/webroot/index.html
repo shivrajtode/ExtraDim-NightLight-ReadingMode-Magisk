@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extra Dim, Night Light &amp; Reading Mode</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #171231; color: #f2f0ff; }
+  header { background: #241d5e; padding: 18px 16px 14px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 6px 0 0; color: #c9c3f0; font-size: 13px; }
+  main { padding: 14px 14px 28px; max-width: 640px; margin: 0 auto; }
+  .card { background: #221c4d; border: 1px solid #3d3480; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { margin: 0 0 4px; font-size: 17px; }
+  .card p { margin: 4px 0; color: #c9c3f0; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .row label { flex: 1; font-size: 14px; }
+  button { background: #6d5bd0; color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+  button.secondary { background: #3d3480; }
+  button:disabled { opacity: .5; }
+  input[type=range] { flex: 1; accent-color: #ffb84d; }
+  .pill { display: inline-block; background: #171231; border: 1px solid #3d3480; border-radius: 999px; padding: 3px 10px; font-size: 12px; margin: 2px 4px 2px 0; }
+  .on { color: #7be495; } .off { color: #c9c3f0; }
+  pre { background: #0f0b26; border: 1px solid #3d3480; border-radius: 8px; padding: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
+  .warn { background: #3d2a10; border: 1px solid #8a6a2a; border-radius: 8px; padding: 10px; font-size: 13px; margin-bottom: 12px; }
+  a { color: #ffb84d; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Extra Dim, Night Light &amp; Reading Mode</h1>
+  <p>Module settings. This page runs as root inside your root manager, so it talks to the helper directly — no tile-app root grant, no listener, no overlay prompt needed to change a setting.</p>
+</header>
+<main>
+  <div id="noapi" class="warn" style="display:none">
+    No root-manager WebUI bridge was found (<code>ksu.exec</code> is missing).
+    Open this page from your root manager instead: KernelSU / KernelSU-Next / Magisk 28+ / APatch, Modules, Extra Dim, WebUI.
+    Or run the same commands in Termux as root, for example <code>su -c 'extradim status'</code>.
+  </div>
+
+  <div class="card">
+    <h2>Status</h2>
+    <div id="status">Loading…</div>
+    <div class="row">
+      <button id="btn-refresh" class="secondary">Refresh</button>
+      <button id="btn-detect" class="secondary">Detect engines again</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Extra Dim</h2>
+    <p id="dim-engine">Engine: —</p>
+    <div class="row"><label>State: <b id="dim-state">—</b></label><button id="btn-dim">Toggle</button></div>
+    <div class="row"><label for="dim-level">Intensity</label><input type="range" id="dim-level" min="0" max="100" value="40"><span id="dim-level-v">40%</span></div>
+    <div class="row"><label for="dim-persist">Keep on after restart</label><input type="checkbox" id="dim-persist"></div>
+  </div>
+
+  <div class="card">
+    <h2>Night Light</h2>
+    <p id="night-engine">Engine: —</p>
+    <div class="row"><label>State: <b id="night-state">—</b></label><button id="btn-night">Toggle</button></div>
+    <div class="row"><label for="night-level">Warmth</label><input type="range" id="night-level" min="0" max="100" value="100"><span id="night-level-v">100%</span></div>
+    <div class="row"><label for="night-persist">Keep on after restart</label><input type="checkbox" id="night-persist"></div>
+    <div class="row" id="overlay-row" style="display:none"><label>Night Light uses the overlay engine on this device.</label><button id="btn-overlay">Grant overlay permission</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Reading Mode</h2>
+    <p id="read-engine">Engine: —</p>
+    <div class="row"><label>State: <b id="read-state">—</b></label><button id="btn-read">Toggle</button></div>
+    <div class="row"><label for="read-persist">Keep on after restart</label><input type="checkbox" id="read-persist"></div>
+    <p>Reading Mode needs KCAL or SurfaceFlinger. An overlay cannot do grayscale.</p>
+  </div>
+
+  <div class="card">
+    <h2>Quick Settings tiles</h2>
+    <p id="tiles">Tiles: —</p>
+    <div class="row">
+      <button id="btn-fixtiles">Fix tiles</button>
+      <button id="btn-diag" class="secondary">Run diagnostics</button>
+    </div>
+    <p>If a tile is missing, Fix tiles adds all three (add-tile, then the stored tile list as a fallback). If they still do not appear, run diagnostics and send the output.</p>
+  </div>
+
+  <div class="card">
+    <h2>Output</h2>
+    <pre id="log">Ready.</pre>
+    <div class="row"><button id="btn-reset" class="secondary">Turn everything off</button></div>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var EXE = '/data/adb/modules/extradim/system/bin/extradim';
+  var logEl = document.getElementById('log');
+
+  function log(text) { logEl.textContent = text; }
+  function $(id) { return document.getElementById(id); }
+
+  // Run a shell command as root through the manager's WebUI bridge.
+  // Managers differ: KernelSU classic uses ksu.exec(cmd, callbackName),
+  // WebUI-Next uses ksu.exec(cmd, options, callbackName) and may return a
+  // Promise, APatch resolves exec to a bare stdout string. This wrapper
+  // accepts all of those shapes, and never depends on one manager's exact
+  // return type.
+  function execCmd(cmd) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(r) {
+        if (done) return; done = true;
+        resolve(r);
+      }
+      if (!window.ksu || typeof window.ksu.exec !== 'function') {
+        finish({ errno: 1, stdout: '', stderr: 'no ksu.exec bridge' });
+        return;
+      }
+      var cb = 'extradimCb' + Date.now() + Math.floor(Math.random() * 1000000);
+      window[cb] = function (a, b, c) {
+        delete window[cb];
+        if (typeof a === 'number') finish({ errno: a, stdout: b || '', stderr: c || '' });
+        else if (a && typeof a === 'object') finish({ errno: a.errno || 0, stdout: a.stdout || '', stderr: a.stderr || '' });
+        else finish({ errno: 0, stdout: String(a || ''), stderr: '' });
+      };
+      setTimeout(function () {
+        if (window[cb]) { delete window[cb]; finish({ errno: 1, stdout: '', stderr: 'exec timed out after 15s' }); }
+      }, 15000);
+      try {
+        var r = window.ksu.exec(cmd, '{}', cb);
+        if (typeof r === 'string' && r) { delete window[cb]; finish({ errno: 0, stdout: r, stderr: '' }); }
+        else if (r && typeof r.then === 'function') {
+          r.then(function (v) {
+            delete window[cb];
+            if (v && typeof v === 'object') finish({ errno: v.errno || 0, stdout: v.stdout || '', stderr: v.stderr || '' });
+            else finish({ errno: 0, stdout: String(v || ''), stderr: '' });
+          }, function (e) { delete window[cb]; finish({ errno: 1, stdout: '', stderr: String(e) }); });
+        }
+      } catch (e) {
+        try {
+          var r2 = window.ksu.exec(cmd);
+          if (typeof r2 === 'string') { delete window[cb]; finish({ errno: 0, stdout: r2, stderr: '' }); }
+          else if (r2 && typeof r2 === 'object') { delete window[cb]; finish({ errno: r2.errno || 0, stdout: r2.stdout || '', stderr: r2.stderr || '' }); }
+        } catch (e2) {
+          delete window[cb]; finish({ errno: 1, stdout: '', stderr: String(e2) });
+        }
+      }
+    });
+  }
+
+  function run(cmd, show) {
+    return execCmd(cmd).then(function (r) {
+      var out = (r.stdout || '') + (r.stderr ? '\n' + r.stderr : '');
+      if (show !== false) log(out || ('(no output, exit ' + r.errno + ')'));
+      return r;
+    });
+  }
+
+  function setText(id, text) { $(id).textContent = text; }
+  function setState(id, on) { var el = $(id); el.textContent = on ? 'On' : 'Off'; el.className = on ? 'on' : 'off'; }
+
+  function refresh() {
+    return run(EXE + ' status-json', false).then(function (r) {
+      var s = null;
+      try { s = JSON.parse(r.stdout); } catch (e) { s = null; }
+      if (!s) { setText('status', 'Could not read status. Output:\n' + (r.stdout || '') + (r.stderr || '')); return; }
+      setText('status', 'Module ' + s.module + ' · tile app v' + s.app_version +
+        ' · listener: ' + s.listener.marker + (s.listener.running ? ' (running)' : ' (not running)'));
+      setText('dim-engine', 'Engine: ' + s.dim.engine);
+      setState('dim-state', s.dim.on === 1);
+      $('dim-level').value = s.dim.level; setText('dim-level-v', s.dim.level + '%');
+      $('dim-persist').checked = s.dim.persist === 1;
+      setText('night-engine', 'Engine: ' + s.night.engine);
+      setState('night-state', s.night.on === 1);
+      $('night-level').value = s.night.level; setText('night-level-v', s.night.level + '%');
+      $('night-persist').checked = s.night.persist === 1;
+      setText('read-engine', 'Engine: ' + s.read.engine);
+      setState('read-state', s.read.on === 1);
+      $('read-persist').checked = s.read.persist === 1;
+      $('overlay-row').style.display = (s.night.engine === 'overlay') ? 'flex' : 'none';
+      setText('tiles', 'Tiles: Extra Dim ' + (s.tiles.dim ? 'yes' : 'no') +
+        ' · Night Light ' + (s.tiles.night ? 'yes' : 'no') +
+        ' · Reading Mode ' + (s.tiles.read ? 'yes' : 'no') +
+        (s.tiles.all ? ' — all three present' : ' — some missing, use Fix tiles'));
+      log('Status refreshed.');
+    });
+  }
+
+  function bind(id, fn) { $(id).addEventListener('click', function () { fn().then(refresh); }); }
+
+  if (!window.ksu || typeof window.ksu.exec !== 'function') {
+    $('noapi').style.display = 'block';
+  }
+  // Module directory: prefer moduleInfo() when the manager offers it.
+  try {
+    if (window.ksu && typeof window.ksu.moduleInfo === 'function') {
+      var info = JSON.parse(window.ksu.moduleInfo());
+      if (info && info.moduleDir) EXE = info.moduleDir + '/system/bin/extradim';
+    }
+  } catch (e) { /* keep the default path */ }
+
+  bind('btn-refresh', function () { return run(EXE + ' status', false).then(function () { return refresh(); }); });
+  bind('btn-detect', function () { return run(EXE + ' detect'); });
+  bind('btn-dim', function () { return run(EXE + ' toggle'); });
+  bind('btn-night', function () { return run(EXE + ' night toggle'); });
+  bind('btn-read', function () { return run(EXE + ' read toggle'); });
+  bind('btn-fixtiles', function () { return run(EXE + ' fix-tiles'); });
+  bind('btn-diag', function () { return run(EXE + ' diag tiles'); });
+  bind('btn-reset', function () { return run(EXE + ' reset'); });
+  bind('btn-overlay', function () { return run('appops set --uid com.extradim.tile SYSTEM_ALERT_WINDOW allow'); });
+
+  $('dim-level').addEventListener('change', function () {
+    setText('dim-level-v', this.value + '%');
+    run(EXE + ' level ' + this.value).then(refresh);
+  });
+  $('night-level').addEventListener('change', function () {
+    setText('night-level-v', this.value + '%');
+    run(EXE + ' night-level ' + this.value).then(refresh);
+  });
+  $('dim-persist').addEventListener('change', function () { run(EXE + ' persist ' + (this.checked ? 1 : 0)).then(refresh); });
+  $('night-persist').addEventListener('change', function () { run(EXE + ' night-persist ' + (this.checked ? 1 : 0)).then(refresh); });
+  $('read-persist').addEventListener('change', function () { run(EXE + ' read-persist ' + (this.checked ? 1 : 0)).then(refresh); });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
