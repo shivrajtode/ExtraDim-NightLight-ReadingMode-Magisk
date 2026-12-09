@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Material Expressive adaptive icon, monochrome layer.
+         Single-colour infinity loop (the Infinity X mark). When
+         themed icons are on, the system tints this layer with the
+         colours from the user's wallpaper, so the icon changes with
+         the wallpaper. The colour foreground is a white glowing
+         infinity bitmap; this layer keeps the themed version clean
+         and readable. -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M78.00,54.00 L75.73,59.62 L70.63,62.31 L65.31,62.00 L60.86,59.94 L57.21,57.10 L54.00,54.00 L50.79,50.90 L47.14,48.06 L42.69,46.00 L37.37,45.69 L32.27,48.38 L30.00,54.00 L32.27,59.62 L37.37,62.31 L42.69,62.00 L47.14,59.94 L50.79,57.10 L54.00,54.00 L57.21,50.90 L60.86,48.06 L65.31,46.00 L70.63,45.69 L75.73,48.38 L78.00,54.00 Z" />
+</vector>
