@@ -1,0 +1,74 @@
+name: build-app
+
+# Builds the Extra Dim tile app (the Java QS tile app in app/) on GitHub,
+# the same way the appbackup repo builds its APK: checkout, set up Java,
+# build the APK from the source already in the repo, upload it as an
+# artifact. Adapted from shivrajtode/appbackup-android .github/workflows/build.yml.
+#
+# What this builds: the CURRENT tile app (v1.7, package com.extradim.tile).
+# It builds the app source that is in this repo; it cannot create a new app.
+# The app is built by the repo's own script (app/build.sh) with the
+# runner's Android SDK - no Gradle project is needed.
+#
+# Signing: the build signs with a debug keystore. By default the runner
+# generates a fresh one each run, so the signature changes every build.
+# For a stable signature (the same key every build), add a repository
+# secret named DEBUG_KEYSTORE_B64 holding the base64 of the debug
+# keystore - the workflow will use it instead of generating one.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/build-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Restore the signing keystore (if the DEBUG_KEYSTORE_B64 secret is set)
+        if: env.DEBUG_KEYSTORE_B64 != ''
+        shell: bash
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          ls -l ~/.android/debug.keystore
+
+      - name: Build the tile app
+        shell: bash
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)
+          export PATH="$BT:$PATH"
+          # The runner already has the Android SDK; use its platform jar
+          # when present, otherwise app/build.sh downloads it itself.
+          if [ -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
+            export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          fi
+          echo "build-tools: $BT"
+          echo "android.jar: ${ANDROID_JAR:-(downloaded by the build script)}"
+          aapt2 version
+          bash app/build.sh --no-install
+          ls -l ~/ExtraDimTile.apk
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExtraDimTile
+          path: ~/ExtraDimTile.apk
+          if-no-files-found: error
