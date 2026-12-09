@@ -90,7 +90,7 @@ so it works even on ROMs whose stock reading mode does nothing.
 
 ## 📲 Install
 
-1. Download **`ExtraDim-NightLight-ReadingMode-v3.6.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
+1. Download **`ExtraDim-NightLight-ReadingMode-v3.8.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
 2. **Magisk / KernelSU / APatch → Modules → Install from storage**, pick the zip, reboot.
 3. After boot the **Extra Dim**, **Night Light** and **Reading Mode** tiles are added to Quick Settings. Tap one. That's it: no root prompt, nothing to enable under *show system apps*.
 
@@ -154,7 +154,7 @@ If a test doesn't change the screen, please [open an issue](https://github.com/s
 | `extradim persist 0\|1` | Keep on after restart (default **0**) — Extra Dim; Night Light and Reading Mode have their own persist keys in the tile settings |
 | `extradim diag [probe]` | Diagnostic report (add `probe` for a 1-second raw SurfaceFlinger test) |
 
-Everything is also on the tiles: **tap** = on/off, **long-press** = intensity / warmth slider + *Keep on after restart*.
+Everything is also on the tiles: **tap** = on/off. Settings (intensity, warmth, *Keep on after restart*) live in the module WebUI — long-pressing a tile opens the app info.
 
 ## 📱 Compatibility
 
@@ -287,7 +287,7 @@ That is a ROM service (usually LiveDisplay on Lineage-based ROMs) re-applying th
 <details>
 <summary><b>The tiles don't appear in Quick Settings</b></summary>
 
-They are added on every boot until all three are present. If one is missing, run `su -c 'extradim fix-tiles'` (or tap **Fix tiles** in the module WebUI, or the manager's Action button) — it tries `cmd statusbar add-tile` and, if that does not stick, writes the stored tile list directly. To see why they are missing, run `su -c 'sh /data/adb/modules/extradim/tile-diag.sh'` and paste `/data/adb/extradim/tile-diag.txt`. If none of the three is listed in Quick Settings > Edit tiles at all, check the tile app is installed: `su -c 'pm path com.extradim.tile'` should print a path under `/system/app/ExtraDimTile/`. If it doesn't, re-flash the module zip and reboot. Note: v3.5 wrote a "tiles added" marker even when add-tile failed, so upgrading from v3.5 left the tiles unretried — v3.6 validates that marker on every boot and retries.
+They are added on every boot until all three are present. **Restart your phone first after flashing:** the tile app is a system app, so the new version only becomes the running one at boot — v3.6 was tested on tulip while the phone still ran the old v1.3 app (Extra Dim tile only), so Night Light and Reading Mode could not be added at all. If a tile is missing, run `su -c 'extradim fix-tiles'` (or tap **Fix tiles** in the module WebUI, or the manager's Action button) — it now checks the running app's version first and asks for a restart instead of pretending it worked, then tries `cmd statusbar add-tile` and, if that does not stick, writes the stored tile list directly. To see why they are missing, run `su -c 'sh /data/adb/modules/extradim/tile-diag.sh'` and paste `/data/adb/extradim/tile-diag.txt`. If none of the three is listed in Quick Settings > Edit tiles at all, check the tile app is installed: `su -c 'pm path com.extradim.tile'` should print a path under `/system/app/ExtraDimTile/`. If it doesn't, re-flash the module zip and restart your phone. Or use the WebUI's **Diagnose & fix** tab — it checks everything and offers to restart SystemUI when the tile list changes.
 </details>
 
 <details>
@@ -329,7 +329,7 @@ They have no command to grant root to an app from a module (this is a [long-stan
 ## 🛠️ Build from source (Termux, no PC needed)
 
 ```sh
-bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.6.zip
+bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.8.zip
 bash tools/build.sh --app      # rebuild the tile app from app/ first (needs the Termux build tools)
 sh app/build.sh --no-install   # only the APK -> ~/ExtraDimTile.apk
 bash tools/publish.sh          # build, push to GitHub and publish a release

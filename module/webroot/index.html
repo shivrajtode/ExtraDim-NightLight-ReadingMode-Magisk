@@ -5,99 +5,264 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Extra Dim, Night Light &amp; Reading Mode</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: light dark;
+    --primary: #6750a4; --on-primary: #ffffff; --primary-container: #eaddff;
+    --on-primary-container: #4f378b; --secondary-container: #e8def8;
+    --surface: #fef7ff; --surface-low: #f7f2fa; --surface-container: #f3edf7;
+    --surface-container-high: #ece6f0; --on-surface: #1d1b20;
+    --on-surface-variant: #49454f; --outline: #79747e; --outline-variant: #cac4d0;
+    --success: #146c2e; --success-container: #d3f8d3;
+    --warning: #7a4d00; --warning-container: #ffe9c2;
+    --error: #b3261e; --error-container: #f9dedc;
+    --scrim: rgba(0, 0, 0, .45);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --primary: #d0bcff; --on-primary: #381e72; --primary-container: #4f378b;
+      --on-primary-container: #eaddff; --secondary-container: #4a4458;
+      --surface: #141218; --surface-low: #1d1b20; --surface-container: #211f26;
+      --surface-container-high: #2b2930; --on-surface: #e6e0e9;
+      --on-surface-variant: #cac4d0; --outline: #938f99; --outline-variant: #49454f;
+      --success: #7be495; --success-container: #1d3a24;
+      --warning: #ffcf99; --warning-container: #3d2a10;
+      --error: #f2b8b5; --error-container: #5a1f1c;
+      --scrim: rgba(0, 0, 0, .6);
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: #171231; color: #f2f0ff; }
-  header { background: #241d5e; padding: 18px 16px 14px; }
-  header h1 { margin: 0; font-size: 20px; }
-  header p { margin: 6px 0 0; color: #c9c3f0; font-size: 13px; }
-  main { padding: 14px 14px 28px; max-width: 640px; margin: 0 auto; }
-  .card { background: #221c4d; border: 1px solid #3d3480; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-  .card h2 { margin: 0 0 4px; font-size: 17px; }
-  .card p { margin: 4px 0; color: #c9c3f0; font-size: 13px; }
-  .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--surface); color: var(--on-surface);
+    -webkit-tap-highlight-color: transparent;
+  }
+  header { background: var(--primary-container); color: var(--on-primary-container); padding: 20px 16px 16px; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+  header p { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+  main { padding: 12px 12px 32px; max-width: 640px; margin: 0 auto; }
+
+  /* ---- tabs ---- */
+  .tabs {
+    display: flex; gap: 4px; padding: 4px; margin: 4px 0 14px;
+    background: var(--surface-container-high); border-radius: 999px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 1 0 auto; border: 0; background: transparent; color: var(--on-surface-variant);
+    font: inherit; font-size: 14px; font-weight: 500; padding: 10px 16px; border-radius: 999px;
+    cursor: pointer; white-space: nowrap;
+    transition: background-color .25s ease, color .25s ease, transform .12s ease;
+  }
+  .tab:active { transform: scale(.97); }
+  .tab.active { background: var(--primary); color: var(--on-primary); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .panel { display: none; }
+  .panel.active { display: block; animation: panel-in .28s cubic-bezier(.2,0,0,1); }
+  @keyframes panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ---- cards & controls ---- */
+  .card {
+    background: var(--surface-container); border: 1px solid var(--outline-variant);
+    border-radius: 28px; padding: 18px; margin-bottom: 12px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+  .card p { margin: 6px 0; color: var(--on-surface-variant); font-size: 13px; line-height: 1.45; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
   .row label { flex: 1; font-size: 14px; }
-  button { background: #6d5bd0; color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
-  button.secondary { background: #3d3480; }
-  button:disabled { opacity: .5; }
-  input[type=range] { flex: 1; accent-color: #ffb84d; }
-  .pill { display: inline-block; background: #171231; border: 1px solid #3d3480; border-radius: 999px; padding: 3px 10px; font-size: 12px; margin: 2px 4px 2px 0; }
-  .on { color: #7be495; } .off { color: #c9c3f0; }
-  pre { background: #0f0b26; border: 1px solid #3d3480; border-radius: 8px; padding: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
-  .warn { background: #3d2a10; border: 1px solid #8a6a2a; border-radius: 8px; padding: 10px; font-size: 13px; margin-bottom: 12px; }
-  a { color: #ffb84d; }
+  .state { font-weight: 600; }
+  .state.on { color: var(--success); }
+  .state.off { color: var(--on-surface-variant); }
+  button {
+    background: var(--primary); color: var(--on-primary); border: 0; border-radius: 999px;
+    padding: 12px 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: transform .12s ease, opacity .2s ease, box-shadow .2s ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  button:active { transform: scale(.96); }
+  button.secondary { background: var(--secondary-container); color: var(--on-primary-container); box-shadow: none; }
+  button:disabled { opacity: .45; }
+  input[type=range] { flex: 1; accent-color: var(--primary); height: 28px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--primary); }
+  .chip {
+    display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600;
+  }
+  .chip.ok { background: var(--success-container); color: var(--success); }
+  .chip.warn { background: var(--warning-container); color: var(--warning); }
+  .chip.err { background: var(--error-container); color: var(--error); }
+  .tile-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--outline-variant); }
+  .tile-row:last-child { border-bottom: 0; }
+  .tile-row span { flex: 1; font-size: 15px; }
+  .banner {
+    background: var(--warning-container); color: var(--warning);
+    border-radius: 20px; padding: 12px 16px; font-size: 13px; line-height: 1.45; margin-bottom: 12px;
+  }
+  .banner.err { background: var(--error-container); color: var(--error); }
+  .check-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--outline-variant); font-size: 14px; }
+  .check-row:last-child { border-bottom: 0; }
+  .check-row span { flex: 1; }
+  .check-row small { display: block; color: var(--on-surface-variant); font-size: 12px; margin-top: 2px; }
+  pre {
+    background: var(--surface-low); border: 1px solid var(--outline-variant); border-radius: 16px;
+    padding: 12px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    max-height: 320px; overflow: auto; margin: 8px 0 0;
+  }
+  .muted { color: var(--on-surface-variant); font-size: 12px; }
+  a { color: var(--primary); }
+
+  /* ---- dialog ---- */
+  .scrim {
+    position: fixed; inset: 0; background: var(--scrim); display: none;
+    align-items: center; justify-content: center; padding: 24px; z-index: 10;
+  }
+  .scrim.open { display: flex; animation: fade-in .2s ease; }
+  .dialog {
+    background: var(--surface-container-high); color: var(--on-surface);
+    border-radius: 28px; padding: 24px; max-width: 420px; width: 100%;
+    box-shadow: 0 8px 32px rgba(0,0,0,.35);
+    animation: dialog-in .28s cubic-bezier(.2,0,0,1);
+  }
+  .dialog h3 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+  .dialog p { margin: 0 0 20px; color: var(--on-surface-variant); font-size: 14px; line-height: 1.5; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .dialog button.text { background: transparent; color: var(--primary); box-shadow: none; }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes dialog-in { from { opacity: 0; transform: scale(.92) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 </style>
 </head>
 <body>
 <header>
   <h1>Extra Dim, Night Light &amp; Reading Mode</h1>
-  <p>Module settings. This page runs as root inside your root manager, so it talks to the helper directly — no tile-app root grant, no listener, no overlay prompt needed to change a setting.</p>
+  <p>Settings for this module.</p>
 </header>
 <main>
-  <div id="noapi" class="warn" style="display:none">
+  <div id="noapi" class="banner err" style="display:none">
     No root-manager WebUI bridge was found (<code>ksu.exec</code> is missing).
     Open this page from your root manager instead: KernelSU / KernelSU-Next / Magisk 28+ / APatch, Modules, Extra Dim, WebUI.
     Or run the same commands in Termux as root, for example <code>su -c 'extradim status'</code>.
   </div>
 
-  <div class="card">
-    <h2>Status</h2>
-    <div id="status">Loading…</div>
-    <div class="row">
-      <button id="btn-refresh" class="secondary">Refresh</button>
-      <button id="btn-detect" class="secondary">Detect engines again</button>
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="dim" role="tab">Extra Dim</button>
+    <button class="tab" data-tab="night" role="tab">Night Light</button>
+    <button class="tab" data-tab="read" role="tab">Reading Mode</button>
+    <button class="tab" data-tab="tiles" role="tab">Tiles</button>
+    <button class="tab" data-tab="diagnose" role="tab">Diagnose</button>
+  </div>
+
+  <section class="panel active" id="panel-dim">
+    <div class="card">
+      <h2>Extra Dim</h2>
+      <p id="dim-engine">Engine: —</p>
+      <div class="row"><label>State: <b id="dim-state" class="state off">—</b></label><button id="btn-dim">Toggle</button></div>
+      <div class="row"><label for="dim-level">Intensity</label><input type="range" id="dim-level" min="0" max="100" value="40"><span id="dim-level-v">40%</span></div>
+      <div class="row"><label for="dim-persist">Keep on after restart</label><input type="checkbox" id="dim-persist"></div>
     </div>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>Extra Dim</h2>
-    <p id="dim-engine">Engine: —</p>
-    <div class="row"><label>State: <b id="dim-state">—</b></label><button id="btn-dim">Toggle</button></div>
-    <div class="row"><label for="dim-level">Intensity</label><input type="range" id="dim-level" min="0" max="100" value="40"><span id="dim-level-v">40%</span></div>
-    <div class="row"><label for="dim-persist">Keep on after restart</label><input type="checkbox" id="dim-persist"></div>
-  </div>
-
-  <div class="card">
-    <h2>Night Light</h2>
-    <p id="night-engine">Engine: —</p>
-    <div class="row"><label>State: <b id="night-state">—</b></label><button id="btn-night">Toggle</button></div>
-    <div class="row"><label for="night-level">Warmth</label><input type="range" id="night-level" min="0" max="100" value="100"><span id="night-level-v">100%</span></div>
-    <div class="row"><label for="night-persist">Keep on after restart</label><input type="checkbox" id="night-persist"></div>
-    <div class="row" id="overlay-row" style="display:none"><label>Night Light uses the overlay engine on this device.</label><button id="btn-overlay">Grant overlay permission</button></div>
-  </div>
-
-  <div class="card">
-    <h2>Reading Mode</h2>
-    <p id="read-engine">Engine: —</p>
-    <div class="row"><label>State: <b id="read-state">—</b></label><button id="btn-read">Toggle</button></div>
-    <div class="row"><label for="read-persist">Keep on after restart</label><input type="checkbox" id="read-persist"></div>
-    <p>Reading Mode needs KCAL or SurfaceFlinger. An overlay cannot do grayscale.</p>
-  </div>
-
-  <div class="card">
-    <h2>Quick Settings tiles</h2>
-    <p id="tiles">Tiles: —</p>
-    <div class="row">
-      <button id="btn-fixtiles">Fix tiles</button>
-      <button id="btn-diag" class="secondary">Run diagnostics</button>
+  <section class="panel" id="panel-night">
+    <div class="card">
+      <h2>Night Light</h2>
+      <p id="night-engine">Engine: —</p>
+      <div class="row"><label>State: <b id="night-state" class="state off">—</b></label><button id="btn-night">Toggle</button></div>
+      <div class="row"><label for="night-level">Warmth</label><input type="range" id="night-level" min="0" max="100" value="100"><span id="night-level-v">100%</span></div>
+      <div class="row"><label for="night-persist">Keep on after restart</label><input type="checkbox" id="night-persist"></div>
+      <div class="row" id="overlay-row" style="display:none"><label>Night Light uses the overlay engine on this device.</label><button id="btn-overlay" class="secondary">Allow overlay permission</button></div>
     </div>
-    <p>If a tile is missing, Fix tiles adds all three (add-tile, then the stored tile list as a fallback). If they still do not appear, run diagnostics and send the output.</p>
-  </div>
+  </section>
+
+  <section class="panel" id="panel-read">
+    <div class="card">
+      <h2>Reading Mode</h2>
+      <p id="read-engine">Engine: —</p>
+      <div class="row"><label>State: <b id="read-state" class="state off">—</b></label><button id="btn-read">Toggle</button></div>
+      <div class="row"><label for="read-persist">Keep on after restart</label><input type="checkbox" id="read-persist"></div>
+      <p>Reading Mode needs KCAL or SurfaceFlinger. An overlay cannot do grayscale.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-tiles">
+    <div id="tiles-banner" class="banner" style="display:none"></div>
+    <div class="card">
+      <h2>Quick Settings tiles</h2>
+      <p id="tiles-status">Tiles: —</p>
+      <div class="tile-row"><span>Extra Dim</span><span class="chip warn" id="tile-dim">—</span></div>
+      <div class="tile-row"><span>Night Light</span><span class="chip warn" id="tile-night">—</span></div>
+      <div class="tile-row"><span>Reading Mode</span><span class="chip warn" id="tile-read">—</span></div>
+      <div class="row">
+        <button id="btn-fixtiles">Fix tiles</button>
+        <button id="btn-diag" class="secondary">Run diagnostics</button>
+      </div>
+      <p>If a tile is missing, use Fix tiles. If the app was just updated, restart your phone first, then use Fix tiles.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-diagnose">
+    <div id="restart-banner" class="banner" style="display:none">Restart your phone to load the new app.</div>
+    <div class="card">
+      <h2>Diagnose &amp; fix</h2>
+      <p>Checks the engines, the app, the tiles and the tile listener, and fixes what it can.</p>
+      <div class="row">
+        <button id="btn-diagnose">Diagnose &amp; fix</button>
+        <button id="btn-restart-sysui" class="secondary">Restart SystemUI</button>
+      </div>
+      <div id="checks" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Status</h2>
+      <div id="status">Loading…</div>
+      <div class="row">
+        <button id="btn-refresh" class="secondary">Refresh</button>
+        <button id="btn-detect" class="secondary">Detect engines again</button>
+      </div>
+    </div>
+  </section>
 
   <div class="card">
     <h2>Output</h2>
     <pre id="log">Ready.</pre>
-    <div class="row"><button id="btn-reset" class="secondary">Turn everything off</button></div>
+    <div class="row">
+      <button id="btn-reset" class="secondary">Turn everything off</button>
+      <button id="btn-clear-log" class="secondary">Clear output</button>
+    </div>
   </div>
 </main>
+
+<div class="scrim" id="sysui-dialog">
+  <div class="dialog" role="alertdialog" aria-labelledby="sysui-title">
+    <h3 id="sysui-title">Restart SystemUI to apply the changes</h3>
+    <p>The tile list changed. Restart SystemUI so the new tiles appear in Quick Settings.</p>
+    <div class="actions">
+      <button class="text" id="btn-sysui-later">Later</button>
+      <button id="btn-sysui-restart">Restart SystemUI</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
   var EXE = '/data/adb/modules/extradim/system/bin/extradim';
   var logEl = document.getElementById('log');
+  var logLines = [];
+  var busy = false;
+  var dragging = false;
 
-  function log(text) { logEl.textContent = text; }
   function $(id) { return document.getElementById(id); }
+
+  // Append-only log: refreshes never clear it, so output no longer disappears.
+  function log(text) {
+    if (!text) return;
+    var stamp = new Date().toTimeString().slice(0, 8);
+    text.split('\n').forEach(function (line) {
+      logLines.push(stamp + '  ' + line);
+    });
+    if (logLines.length > 100) logLines = logLines.slice(-100);
+    var atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
+    logEl.textContent = logLines.join('\n');
+    if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+  }
+  function clearLog() { logLines = []; logEl.textContent = 'Ready.'; }
 
   // Run a shell command as root through the manager's WebUI bridge.
   // Managers differ: KernelSU classic uses ksu.exec(cmd, callbackName),
@@ -108,10 +273,7 @@
   function execCmd(cmd) {
     return new Promise(function (resolve) {
       var done = false;
-      function finish(r) {
-        if (done) return; done = true;
-        resolve(r);
-      }
+      function finish(r) { if (done) return; done = true; resolve(r); }
       if (!window.ksu || typeof window.ksu.exec !== 'function') {
         finish({ errno: 1, stdout: '', stderr: 'no ksu.exec bridge' });
         return;
@@ -157,36 +319,139 @@
   }
 
   function setText(id, text) { $(id).textContent = text; }
-  function setState(id, on) { var el = $(id); el.textContent = on ? 'On' : 'Off'; el.className = on ? 'on' : 'off'; }
+  function setState(id, on) {
+    var el = $(id);
+    el.textContent = on ? 'On' : 'Off';
+    el.className = 'state ' + (on ? 'on' : 'off');
+  }
+  function setChip(id, present) {
+    var el = $(id);
+    el.textContent = present ? 'Added' : 'Not added';
+    el.className = 'chip ' + (present ? 'ok' : 'warn');
+  }
+  function setBusy(b) {
+    busy = b;
+    Array.prototype.forEach.call(document.querySelectorAll('button'), function (btn) {
+      if (btn.id !== 'btn-sysui-later' && btn.id !== 'btn-sysui-restart') btn.disabled = b;
+    });
+  }
+
+  // One place that applies a status-json object to the page. Sliders are
+  // only moved when the user is not dragging one, so a refresh never fights
+  // the finger on the slider.
+  function applyStatus(s) {
+    setText('status', 'Module ' + s.module + ' · App v' + s.app_version +
+      ' · Listener: ' + s.listener.marker + (s.listener.running ? ' (running)' : ' (not running)'));
+    setText('dim-engine', 'Engine: ' + s.dim.engine);
+    setState('dim-state', s.dim.on === 1);
+    if (!dragging) { $('dim-level').value = s.dim.level; setText('dim-level-v', s.dim.level + '%'); }
+    $('dim-persist').checked = s.dim.persist === 1;
+    setText('night-engine', 'Engine: ' + s.night.engine);
+    setState('night-state', s.night.on === 1);
+    if (!dragging) { $('night-level').value = s.night.level; setText('night-level-v', s.night.level + '%'); }
+    $('night-persist').checked = s.night.persist === 1;
+    setText('read-engine', 'Engine: ' + s.read.engine);
+    setState('read-state', s.read.on === 1);
+    $('read-persist').checked = s.read.persist === 1;
+    $('overlay-row').style.display = (s.night.engine === 'overlay') ? 'flex' : 'none';
+    setChip('tile-dim', s.tiles.dim === 1);
+    setChip('tile-night', s.tiles.night === 1);
+    setChip('tile-read', s.tiles.read === 1);
+    setText('tiles-status', s.tiles.all
+      ? 'All three tiles are in Quick Settings.'
+      : 'Some tiles are missing — use Fix tiles.');
+    var banner = $('tiles-banner');
+    if (s.app_stale) {
+      banner.style.display = 'block';
+      banner.textContent = 'App update pending — restart your phone to load it, then tap Fix tiles.';
+    } else {
+      banner.style.display = 'none';
+    }
+    $('restart-banner').style.display = s.app_stale ? 'block' : 'none';
+  }
 
   function refresh() {
     return run(EXE + ' status-json', false).then(function (r) {
       var s = null;
       try { s = JSON.parse(r.stdout); } catch (e) { s = null; }
-      if (!s) { setText('status', 'Could not read status. Output:\n' + (r.stdout || '') + (r.stderr || '')); return; }
-      setText('status', 'Module ' + s.module + ' · tile app v' + s.app_version +
-        ' · listener: ' + s.listener.marker + (s.listener.running ? ' (running)' : ' (not running)'));
-      setText('dim-engine', 'Engine: ' + s.dim.engine);
-      setState('dim-state', s.dim.on === 1);
-      $('dim-level').value = s.dim.level; setText('dim-level-v', s.dim.level + '%');
-      $('dim-persist').checked = s.dim.persist === 1;
-      setText('night-engine', 'Engine: ' + s.night.engine);
-      setState('night-state', s.night.on === 1);
-      $('night-level').value = s.night.level; setText('night-level-v', s.night.level + '%');
-      $('night-persist').checked = s.night.persist === 1;
-      setText('read-engine', 'Engine: ' + s.read.engine);
-      setState('read-state', s.read.on === 1);
-      $('read-persist').checked = s.read.persist === 1;
-      $('overlay-row').style.display = (s.night.engine === 'overlay') ? 'flex' : 'none';
-      setText('tiles', 'Tiles: Extra Dim ' + (s.tiles.dim ? 'yes' : 'no') +
-        ' · Night Light ' + (s.tiles.night ? 'yes' : 'no') +
-        ' · Reading Mode ' + (s.tiles.read ? 'yes' : 'no') +
-        (s.tiles.all ? ' — all three present' : ' — some missing, use Fix tiles'));
-      log('Status refreshed.');
+      if (!s) { setText('status', 'Could not read status.'); return null; }
+      applyStatus(s);
+      return s;
     });
   }
 
-  function bind(id, fn) { $(id).addEventListener('click', function () { fn().then(refresh); }); }
+  // Optimistic toggle: the state flips immediately, the command confirms it.
+  function toggle(which) {
+    var stateId = which === 'dim' ? 'dim-state' : which === 'night' ? 'night-state' : 'read-state';
+    var nowOn = $(stateId).textContent === 'On';
+    setState(stateId, !nowOn);
+    setBusy(true);
+    return run(EXE + (which === 'dim' ? ' toggle' : ' ' + which + ' toggle')).then(function () {
+      return refresh();
+    }).then(function () { setBusy(false); });
+  }
+
+  function bind(id, fn) {
+    $(id).addEventListener('click', function () {
+      if (busy) return;
+      setBusy(true);
+      fn().then(function () { setBusy(false); });
+    });
+  }
+
+  // ---- tabs ----
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+    tab.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) { t.classList.remove('active'); });
+      Array.prototype.forEach.call(document.querySelectorAll('.panel'), function (p) { p.classList.remove('active'); });
+      tab.classList.add('active');
+      $('panel-' + tab.getAttribute('data-tab')).classList.add('active');
+    });
+  });
+
+  // ---- diagnose & fix ----
+  function showSysuiDialog() { $('sysui-dialog').classList.add('open'); }
+  function hideSysuiDialog() { $('sysui-dialog').classList.remove('open'); }
+
+  function renderChecks(lines) {
+    var box = $('checks');
+    box.innerHTML = '';
+    lines.forEach(function (line) {
+      var m = line.match(/^check: ([^=]+)= *([^ (]+)(?: \((.*)\))?$/);
+      if (!m) return;
+      var row = document.createElement('div');
+      row.className = 'check-row';
+      var name = document.createElement('span');
+      name.textContent = m[1].trim();
+      var detail = document.createElement('small');
+      if (m[3]) detail.textContent = m[3];
+      name.appendChild(detail);
+      var chip = document.createElement('span');
+      var st = m[2].trim();
+      chip.className = 'chip ' + (st === 'ok' ? 'ok' : st === 'fixed' ? 'ok' : (st === 'needs-restart' || st === 'failed') ? 'err' : 'warn');
+      chip.textContent = st;
+      row.appendChild(name);
+      row.appendChild(chip);
+      box.appendChild(row);
+    });
+  }
+
+  function diagnose() {
+    return run(EXE + ' diagnose-fix').then(function (r) {
+      var out = (r.stdout || '') + (r.stderr ? '\n' + r.stderr : '');
+      var lines = out.split('\n').filter(function (l) { return l.indexOf('check: ') === 0; });
+      renderChecks(lines);
+      var m = out.match(/RESULT fixed=(\d+) needs_restart=(\d) needs_systemui=(\d)/);
+      if (m) {
+        if (m[2] === '1') $('restart-banner').style.display = 'block';
+        if (m[3] === '1') showSysuiDialog();
+        log('Diagnose & fix: ' + m[1] + ' fixed.' +
+          (m[2] === '1' ? ' Restart your phone.' : '') +
+          (m[3] === '1' ? ' Restart SystemUI.' : ''));
+      }
+      return refresh();
+    });
+  }
 
   if (!window.ksu || typeof window.ksu.exec !== 'function') {
     $('noapi').style.display = 'block';
@@ -200,26 +465,38 @@
   } catch (e) { /* keep the default path */ }
 
   bind('btn-refresh', function () { return run(EXE + ' status', false).then(function () { return refresh(); }); });
-  bind('btn-detect', function () { return run(EXE + ' detect'); });
-  bind('btn-dim', function () { return run(EXE + ' toggle'); });
-  bind('btn-night', function () { return run(EXE + ' night toggle'); });
-  bind('btn-read', function () { return run(EXE + ' read toggle'); });
-  bind('btn-fixtiles', function () { return run(EXE + ' fix-tiles'); });
+  bind('btn-detect', function () { return run(EXE + ' detect').then(function () { return refresh(); }); });
+  bind('btn-dim', function () { return toggle('dim'); });
+  bind('btn-night', function () { return toggle('night'); });
+  bind('btn-read', function () { return toggle('read'); });
+  bind('btn-fixtiles', function () { return run(EXE + ' fix-tiles').then(function () { return refresh(); }); });
   bind('btn-diag', function () { return run(EXE + ' diag tiles'); });
-  bind('btn-reset', function () { return run(EXE + ' reset'); });
+  bind('btn-reset', function () { return run(EXE + ' reset').then(function () { return refresh(); }); });
   bind('btn-overlay', function () { return run('appops set --uid com.extradim.tile SYSTEM_ALERT_WINDOW allow'); });
+  bind('btn-diagnose', diagnose);
+  bind('btn-restart-sysui', function () { return run(EXE + ' restart-systemui'); });
+  bind('btn-clear-log', function () { clearLog(); return Promise.resolve(); });
+  $('btn-sysui-later').addEventListener('click', hideSysuiDialog);
+  $('btn-sysui-restart').addEventListener('click', function () {
+    hideSysuiDialog();
+    setBusy(true);
+    run(EXE + ' restart-systemui').then(function () { setBusy(false); });
+  });
 
-  $('dim-level').addEventListener('change', function () {
-    setText('dim-level-v', this.value + '%');
-    run(EXE + ' level ' + this.value).then(refresh);
+  ['dim-level', 'night-level'].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener('input', function () { setText(id + '-v', this.value + '%'); });
+    el.addEventListener('pointerdown', function () { dragging = true; });
+    el.addEventListener('pointerup', function () { dragging = false; });
+    el.addEventListener('change', function () {
+      var cmd = (id === 'dim-level' ? ' level ' : ' night-level ') + this.value;
+      setBusy(true);
+      run(EXE + cmd).then(function () { return refresh(); }).then(function () { setBusy(false); });
+    });
   });
-  $('night-level').addEventListener('change', function () {
-    setText('night-level-v', this.value + '%');
-    run(EXE + ' night-level ' + this.value).then(refresh);
-  });
-  $('dim-persist').addEventListener('change', function () { run(EXE + ' persist ' + (this.checked ? 1 : 0)).then(refresh); });
-  $('night-persist').addEventListener('change', function () { run(EXE + ' night-persist ' + (this.checked ? 1 : 0)).then(refresh); });
-  $('read-persist').addEventListener('change', function () { run(EXE + ' read-persist ' + (this.checked ? 1 : 0)).then(refresh); });
+  $('dim-persist').addEventListener('change', function () { setBusy(true); run(EXE + ' persist ' + (this.checked ? 1 : 0)).then(function () { return refresh(); }).then(function () { setBusy(false); }); });
+  $('night-persist').addEventListener('change', function () { setBusy(true); run(EXE + ' night-persist ' + (this.checked ? 1 : 0)).then(function () { return refresh(); }).then(function () { setBusy(false); }); });
+  $('read-persist').addEventListener('change', function () { setBusy(true); run(EXE + ' read-persist ' + (this.checked ? 1 : 0)).then(function () { return refresh(); }).then(function () { setBusy(false); }); });
 
   refresh();
 })();

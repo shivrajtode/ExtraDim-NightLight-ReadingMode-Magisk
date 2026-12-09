@@ -1,12 +1,12 @@
 #!/system/bin/sh
 # Extra Dim + Night Light + Reading Mode for Android 8 - 17+
 #
-# v3.5.1: one helper for all three tiles. Extra Dim keeps its v3.4 engines
-# (native / SurfaceFlinger / backlight). Engines are verified, not assumed:
-# `detect` switches native Extra Dim on and checks it activates, and the
-# native-failure fallback prefers the backlight node over the SurfaceFlinger
-# matrix (tulip: native reports available but never activates, and the HAL
-# ignores the matrix, so the old fallback only dimmed for about a second).
+# One helper for all three features. Extra Dim keeps the native /
+# SurfaceFlinger / backlight engines. Engines are verified, not assumed:
+# native Extra Dim is only trusted when the framework flag actually
+# activates it, and a writable backlight node is preferred when one exists
+# (on some ROMs the flag flips on while the display ignores the colour
+# transform, so the flag alone is not proof the panel dimmed).
 # Night Light and Reading Mode pick theirs with `extradim detect`:
 #   native  Android 12+ Night Light, when the framework really activates it
 #   kcal    KCAL sysfs (RGB + saturation), held by a watcher against LiveDisplay
@@ -42,6 +42,11 @@
 #   extradim diag tiles    tiles only: app installed? tiles in Quick Settings? listener alive?
 #   extradim fix-tiles     add the three tiles now (add-tile, then the stored tile list as fallback)
 #   extradim status-json   machine-readable status for the WebUI (no parsing of human text)
+#   extradim diagnose-fix  check the engines, the tile app, the tiles and the listener; fix what
+#                          can be fixed, then print a RESULT line (fixed / needs_restart /
+#                          needs_systemui) for the app and the WebUI
+#   extradim restart-listener  restart the tile listener (the idle process that runs tile taps)
+#   extradim restart-systemui  restart SystemUI (use after the tile list changes)
 #
 # Optional tuning: /data/adb/extradim/config   (KEY=VALUE lines)
 #   ENGINE=auto|sf|backlight      force the dim engine (default auto)
@@ -266,14 +271,16 @@ case "$1" in
     else
       # auto: a verified choice from `extradim detect` wins over an
       # unverified "available" report. On tulip the framework reports
-      # Extra Dim available but never activates it, and the display HAL
-      # ignores the SurfaceFlinger matrix, so neither is a working engine.
+      # Extra Dim available and even flips its flag on, but the display
+      # HAL ignores the colour transform, so neither native nor the
+      # SurfaceFlinger matrix is a working engine there.
       det_dim=$(sed -n 's/^DIM_ENGINE=//p' "$DETECT" 2>/dev/null)
       case "$det_dim" in
         backlight) if bl_find; then ENG=backlight; fi ;;
         native) if native_available; then ENG=native; fi ;;
         sf) ENG=sf ;;
-        *) if native_available; then ENG=native; fi ;;
+        *) if bl_find && [ -w "$BLNODE/brightness" ]; then ENG=backlight
+           elif native_available; then ENG=native; fi ;;
       esac
     fi ;;
 esac
@@ -777,21 +784,23 @@ detect() {
   else NATIVE_NIGHT=not_available; fi
 
   # --- verified dim engine ---
-  # "Available" is not "working": on tulip the framework reports Extra Dim
-  # available but never activates it, and the SurfaceFlinger matrix is
-  # ignored by the display HAL. Verify native by switching it on and
-  # checking it activated; otherwise prefer the backlight node over an
-  # unverified SurfaceFlinger matrix. The screen may dim briefly while
-  # native is verified.
+  # "Available" is not "working", and even "Activated: true" is not proof:
+  # on tulip / InfinityX the Reduce-bright-colors flag flips on when set,
+  # but the display HAL ignores the colour transform, so the framework
+  # reports Extra Dim on while the panel never dims - the original bug
+  # this module exists for (the stock tile showed On with no visible
+  # effect). The backlight node writes to the panel itself, so when it is
+  # writable it is preferred over native. Native is kept as the fallback
+  # when there is no backlight node, verified the old way (switch it on,
+  # check the flag - the screen may dim briefly while it is verified).
   DIM_CHOICE=sf
-  if [ "$NATIVE_DIM" = "yes" ]; then
+  if bl_find && [ -w "$BLNODE/brightness" ]; then
+    DIM_CHOICE=backlight
+  elif [ "$NATIVE_DIM" = "yes" ]; then
     native_set 1 40
     sleep 1
     [ "$(native_activated)" = "true" ] && DIM_CHOICE=native
     native_set 0 40
-  fi
-  if [ "$DIM_CHOICE" = "sf" ] && bl_find && [ -w "$BLNODE/brightness" ]; then
-    DIM_CHOICE=backlight
   fi
 
   # --- LiveDisplay (the service that reverts KCAL after ~3 s on tulip) ---
@@ -897,20 +906,37 @@ migrate_legacy() {
 }
 
 # ---------------------------------------------------------------- Quick Settings tiles
-# Why this exists: v3.5 wrote $DATA/tiles_added even when `cmd statusbar
-# add-tile` failed silently, so on every later update the boot script saw the
-# marker and never retried - only the Extra Dim tile carried over from v3.4
-# ever appeared. v3.6 fixes that three ways: the marker is validated on
-# every boot (a stale marker is deleted and the tiles are retried), add-tile
-# output and exit codes are logged instead of sent to /dev/null, and if
-# add-tile still does not stick, the stored tile list
-# (settings secure sysui_qs_tiles) is written directly - that list is what
-# SystemUI actually reads. `extradim fix-tiles` runs the same code on
+# The "tiles added" marker is validated on every boot: if it exists but the
+# tiles are missing, it is deleted and the tiles are retried. add-tile output
+# and exit codes are logged, and if add-tile does not stick, the stored tile
+# list (settings secure sysui_qs_tiles) is written directly - that list is
+# what SystemUI actually reads. `extradim fix-tiles` runs the same code on
 # demand, from a shell, from the WebUI, or from the manager's Action button.
 PKG_TILE=com.extradim.tile
 TILE_DIM=$PKG_TILE/$PKG_TILE.DimTileService
 TILE_NIGHT=$PKG_TILE/$PKG_TILE.NightTileService
 TILE_READ=$PKG_TILE/$PKG_TILE.ReadTileService
+# The tile app's private folder (the listener's mailbox). Overridable for tests.
+DEDIR=${EXTRADIM_DEDIR:-/data/user_de/0/$PKG_TILE/files}
+
+# The tile app is a system app: the copy in the module only becomes the
+# running one at the next boot. Until then `pm path` still points at the
+# previous version, and add-tile for services that version does not have
+# can never work. So fix-tiles refuses to run against an older mounted app
+# and asks for a restart instead of pretending it worked.
+app_version_shipped() { cat "$MODDIR/app_version" 2>/dev/null || echo 0; }
+app_version_installed() {
+  dumpsys package "$PKG_TILE" 2>/dev/null | grep -m1 'versionCode' \
+    | grep -o '[0-9][0-9]*' | head -n 1
+}
+services_registered() {
+  out=$(cmd package query-services -a android.service.quicksettings.action.QS_TILE 2>/dev/null)
+  [ -n "$out" ] || return 0  # cannot tell - let add-tile try, fix-tiles reports honestly
+  case "$out" in *DimTileService*) ;; *) return 1 ;; esac
+  case "$out" in *NightTileService*) ;; *) return 1 ;; esac
+  case "$out" in *ReadTileService*) ;; *) return 1 ;; esac
+  return 0
+}
 
 tiles_list() { settings get secure sysui_qs_tiles 2>/dev/null; }
 tile_present() { # $1 = component, e.g. com.extradim.tile/com.extradim.tile.DimTileService
@@ -923,25 +949,183 @@ tiles_report() {
   echo "dim=$(tile_present "$TILE_DIM" && echo yes || echo no) night=$(tile_present "$TILE_NIGHT" && echo yes || echo no) read=$(tile_present "$TILE_READ" && echo yes || echo no)"
 }
 
+# The tile listener: the idle root process that runs tile taps. It is alive
+# when its marker file exists and a listener process is running.
+listener_alive() {
+  DE=$DEDIR
+  [ -f "$DE/.listener" ] || return 1
+  (ps -A 2>/dev/null || ps 2>/dev/null) | grep -E 'inotifyd|fifo-loop' | grep -q -v grep
+}
+
+# inotifyd lives in toybox on some ROMs and in the root manager's busybox on others.
+find_inotifyd() {
+  for c in "inotifyd" "toybox inotifyd" "/system/bin/toybox inotifyd" "/data/adb/ksu/bin/busybox inotifyd" \
+           "/data/adb/ap/bin/busybox inotifyd" "/data/adb/magisk/busybox inotifyd" "busybox inotifyd"; do
+    bin=${c%% *}
+    if ! command -v "$bin" >/dev/null 2>&1 && [ ! -x "$bin" ]; then continue; fi
+    out=$($c 2>&1 </dev/null | head -n 3)
+    case "$out" in
+      ''|*"not found"*|*"Unknown command"*|*"unknown command"*|*"applet not"*) continue ;;
+    esac
+    echo "$c"
+    return 0
+  done
+  return 1
+}
+
+# Stop the old listener (if any) and start a fresh one on the tile app's
+# private folder, the same way the boot script does.
+restart_listener() {
+  DE=$DEDIR
+  APPUID=$(stat -c %u "/data/data/$PKG_TILE" 2>/dev/null)
+  case "$APPUID" in ''|*[!0-9]*)
+    APPUID=$(cmd package list packages -U "$PKG_TILE" 2>/dev/null | sed -n 's/.*uid:\([0-9][0-9]*\).*/\1/p' | head -n 1) ;;
+  esac
+  case "$APPUID" in ''|*[!0-9]*) echo "listener: cannot restart - tile app uid unknown"; return 1 ;; esac
+  mkdir -p "$DE" 2>/dev/null
+  chown "$APPUID:$APPUID" "$DE" 2>/dev/null
+  chmod 770 "$DE" 2>/dev/null
+  pkill -f "cmd-handler.sh" 2>/dev/null
+  pkill -f "fifo-loop.sh" 2>/dev/null
+  sleep 1
+  rm -f "$DE/cmd" "$DE/.listener" "$DE/cmd.fifo"
+  restorecon -R "$DE" >/dev/null 2>&1
+  KIND=""
+  INO=$(find_inotifyd)
+  if [ -n "$INO" ]; then
+    nohup $INO "$MODDIR/cmd-handler.sh" "$DE:w" >/dev/null 2>&1 &
+    LPID=$!
+    sleep 1
+    kill -0 "$LPID" 2>/dev/null && KIND=inotify
+  fi
+  if [ -z "$KIND" ]; then
+    if mkfifo "$DE/cmd.fifo" 2>/dev/null; then
+      chown "$APPUID:$APPUID" "$DE/cmd.fifo" 2>/dev/null
+      chmod 660 "$DE/cmd.fifo"
+      restorecon "$DE/cmd.fifo" >/dev/null 2>&1
+      nohup sh "$MODDIR/fifo-loop.sh" "$DE" >/dev/null 2>&1 &
+      LPID=$!
+      sleep 1
+      if kill -0 "$LPID" 2>/dev/null; then KIND=fifo; else rm -f "$DE/cmd.fifo"; fi
+    fi
+  fi
+  if [ -n "$KIND" ]; then
+    echo "$KIND" > "$DE/.listener"
+    echo "$LPID" > "$DATA/listener_pid" 2>/dev/null
+    chown "$APPUID:$APPUID" "$DE/.listener" 2>/dev/null
+    restorecon "$DE/.listener" >/dev/null 2>&1
+    echo "listener restarted ($KIND)"
+    return 0
+  fi
+  echo "listener: could not start - restart your phone"
+  return 1
+}
+
+# Check the engines, the tile app, the tiles and the listener; fix what can
+# be fixed. Prints one "check: <name> = <state> (<detail>)" line per check
+# and a final machine-readable line for the app and the WebUI:
+#   RESULT fixed=<n> needs_restart=<0|1> needs_systemui=<0|1>
+# needs_systemui=1 when the tile list changed (SystemUI must re-read it);
+# needs_restart=1 when only a phone restart can finish the fix.
+diagnose_fix() {
+  echo "== diagnose & fix =="
+  fixed=0; needs_restart=0; needs_systemui=0
+  # 1) engines
+  detect >/dev/null 2>&1
+  de=$(dim_engine_eff 2>/dev/null || echo ?); ne=$(night_engine_eff); re=$(read_engine_eff)
+  if [ -n "$de" ] && [ -n "$ne" ] && [ -n "$re" ]; then
+    echo "check: engines = ok (dim=$de, night=$ne, read=$re)"
+  else
+    echo "check: engines = failed (could not detect - run: extradim detect)"
+  fi
+  # 2) tile app
+  app_ok=0
+  if ! pm path "$PKG_TILE" >/dev/null 2>&1; then
+    echo "check: app = failed (not installed - reflash the module and restart your phone)"
+    needs_restart=1
+  else
+    shipped=$(app_version_shipped); inst=$(app_version_installed)
+    case "$shipped" in ''|*[!0-9]*) shipped=0 ;; esac
+    case "$inst" in ''|*[!0-9]*) inst=0 ;; esac
+    if [ "$shipped" -gt 0 ] && [ "$inst" -gt 0 ] && [ "$inst" -lt "$shipped" ]; then
+      echo "check: app = needs-restart (installed version $inst, this module includes version $shipped - restart your phone to load it)"
+      needs_restart=1
+    else
+      echo "check: app = ok (version ${inst:-?})"
+      app_ok=1
+    fi
+  fi
+  # 3) listener
+  if listener_alive; then
+    echo "check: listener = ok ($(cat "$DEDIR/.listener" 2>/dev/null || echo running))"
+  else
+    if restart_listener >/dev/null 2>&1; then
+      echo "check: listener = fixed (restarted)"
+      fixed=$((fixed + 1))
+    else
+      echo "check: listener = failed (could not restart - restart your phone)"
+      needs_restart=1
+    fi
+  fi
+  # 4) tiles (only when the installed app is the current one)
+  if [ "$app_ok" = "1" ]; then
+    before=$(tiles_list)
+    fix_tiles >/dev/null 2>&1
+    if tiles_all_present; then
+      if [ "$before" != "$(tiles_list)" ]; then
+        echo "check: tiles = fixed (all three added)"
+        fixed=$((fixed + 1)); needs_systemui=1
+      else
+        echo "check: tiles = ok (all three present)"
+      fi
+    else
+      echo "check: tiles = failed (could not add all three - open Quick Settings, Edit tiles, and add them by hand)"
+    fi
+  else
+    echo "check: tiles = skipped (restart your phone first)"
+  fi
+  # 5) re-apply whatever is currently on
+  reapply >/dev/null 2>&1
+  echo "check: modes = ok"
+  echo "RESULT fixed=$fixed needs_restart=$needs_restart needs_systemui=$needs_systemui"
+}
+
+# SystemUI restarts itself when killed; this is how the app and the WebUI
+# apply a changed tile list.
+restart_systemui() {
+  pkill -f com.android.systemui 2>/dev/null || kill "$(pidof com.android.systemui 2>/dev/null | awk '{print $1}')" 2>/dev/null
+  sleep 2
+  if pidof com.android.systemui >/dev/null 2>&1; then
+    echo "systemui restarted"
+    return 0
+  fi
+  echo "systemui restart failed"
+  return 1
+}
+
 diag_tiles() {
   echo "== tiles diag =="
   echo "module  : $(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null) / app_version $(cat "$MODDIR/app_version" 2>/dev/null)"
   echo "tile app: $(pm path $PKG_TILE 2>/dev/null | head -n 1 || echo NOT INSTALLED)"
   echo "  uid   : $(stat -c %u /data/data/$PKG_TILE 2>/dev/null || echo unknown)"
   dumpsys package $PKG_TILE 2>/dev/null | grep -m2 -E 'versionName|versionCode' | sed 's/^ */  /'
+  inst=$(app_version_installed); shipped=$(app_version_shipped)
+  if [ -n "$inst" ] && [ -n "$shipped" ] && [ "$inst" -lt "$shipped" ] 2>/dev/null; then
+    echo "  App update pending: installed version $inst, this module includes version $shipped - restart your phone to load it"
+  fi
   echo "  services registered (query-services QS_TILE):"
   cmd package query-services -a android.service.quicksettings.action.QS_TILE 2>/dev/null \
     | grep -i extradim | sed 's/^ */  /' || echo "  (none listed - the app is not installed, or its TileServices are not registered)"
   echo "sysui_qs_tiles: $(tiles_list)"
   echo "present : $(tiles_report)"
   if [ -f "$DATA/tiles_added" ]; then
-    if tiles_all_present; then echo "marker  : $DATA/tiles_added exists, tiles present (ok)"; else echo "marker  : $DATA/tiles_added exists but tiles are MISSING - STALE (v3.5 bug, fix-tiles removes it)"; fi
+    if tiles_all_present; then echo "marker  : $DATA/tiles_added exists, tiles present (ok)"; else echo "marker  : $DATA/tiles_added exists but tiles are missing - it will be removed and the tiles retried"; fi
   else
     echo "marker  : none (tiles will be added on next boot / by fix-tiles)"
   fi
   echo "boot.log tiles lines:"
-  grep -i -E 'tile' "$DATA/boot.log" 2>/dev/null | tail -n 10 | sed 's/^/  /' || echo "  (no boot.log yet - reboot once after flashing)"
-  DE=/data/user_de/0/$PKG_TILE/files
+  grep -i -E 'tile' "$DATA/boot.log" 2>/dev/null | tail -n 10 | sed 's/^/  /' || echo "  (no boot.log yet - restart once after flashing)"
+  DE=$DEDIR
   echo "listener: dir $(ls -ld "$DE" 2>/dev/null || echo missing)"
   echo "  marker: $(cat "$DE/.listener" 2>/dev/null || echo none)"
   echo "  procs : $( (ps -A 2>/dev/null || ps 2>/dev/null) | grep -E 'inotifyd|fifo-loop' | grep -v grep | head -n 3 | tr -s ' ' | tr '\n' ';')"
@@ -952,14 +1136,29 @@ diag_tiles() {
 fix_tiles() {
   echo "== fix-tiles =="
   if ! pm path "$PKG_TILE" >/dev/null 2>&1; then
-    echo "tile app: NOT INSTALLED (pm path $PKG_TILE failed)"
+    echo "tile app: not installed (pm path $PKG_TILE failed)"
     echo "  apk in module: $(ls -l "$MODDIR/system/app/ExtraDimTile/ExtraDimTile.apk" 2>/dev/null || echo missing)"
-    echo "  fix: reflash the module zip and reboot - the app is a system app, it only appears after a reboot"
+    echo "  fix: reflash the module zip and restart your phone - the app is a system app, it only appears after a restart"
     return 1
   fi
   echo "tile app: $(pm path "$PKG_TILE" 2>/dev/null | head -n 1)"
+  shipped=$(app_version_shipped); inst=$(app_version_installed)
+  case "$shipped" in ''|*[!0-9]*) shipped=0 ;; esac
+  case "$inst" in ''|*[!0-9]*) inst=0 ;; esac
+  if [ "$shipped" -gt 0 ] && [ "$inst" -gt 0 ] && [ "$inst" -lt "$shipped" ]; then
+    echo "App update pending: the installed app is version $inst, this module includes version $shipped"
+    echo "  the new app only loads after a restart"
+    echo "  restart your phone, then run: su -c 'extradim fix-tiles'"
+    echo "  (until then, only the tiles the installed app has can be added)"
+    return 1
+  fi
+  if ! services_registered; then
+    echo "Tile services are not registered yet - the package manager lists some TileServices but not all three"
+    echo "  restart your phone once: a system app registers its TileServices at boot"
+    return 1
+  fi
   if [ -f "$DATA/tiles_added" ] && ! tiles_all_present; then
-    echo "stale marker: $DATA/tiles_added exists but tiles are missing - removing it and retrying"
+    echo "marker exists but tiles are missing - removing it and retrying"
     rm -f "$DATA/tiles_added"
   fi
   i=0
@@ -992,7 +1191,7 @@ fix_tiles() {
     echo "tiles: OK - Extra Dim + Night Light + Reading Mode are in Quick Settings"
     return 0
   fi
-  echo "tiles: STILL MISSING - $(tiles_report)"
+  echo "tiles: still missing - $(tiles_report)"
   echo "  check Quick Settings > Edit tiles: if they are listed there, drag them in by hand once;"
   echo "  if they are not listed at all, the tile app is not installed - run: extradim diag tiles"
   return 1
@@ -1006,13 +1205,19 @@ status_json() {
   tile_present "$TILE_READ" && r=1
   all=0; [ "$d" = 1 ] && [ "$n" = 1 ] && [ "$r" = 1 ] && all=1
   kp=0; kcal_present && kp=1
-  DE=/data/user_de/0/$PKG_TILE/files
+  DE=$DEDIR
   marker=$(cat "$DE/.listener" 2>/dev/null || echo none)
   running=0
   (ps -A 2>/dev/null || ps 2>/dev/null) | grep -E 'inotifyd|fifo-loop' | grep -q -v grep && running=1
   printf '{\n'
   printf '  "module": "%s",\n' "$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null)"
   printf '  "app_version": %s,\n' "$(cat "$MODDIR/app_version" 2>/dev/null || echo 0)"
+  ainst=$(app_version_installed); aship=$(app_version_shipped)
+  case "$ainst" in ''|*[!0-9]*) ainst=0 ;; esac
+  case "$aship" in ''|*[!0-9]*) aship=0 ;; esac
+  astale=0; [ "$aship" -gt 0 ] && [ "$ainst" -gt 0 ] && [ "$ainst" -lt "$aship" ] && astale=1
+  printf '  "app_version_installed": %s,\n' "$ainst"
+  printf '  "app_stale": %s,\n' "$astale"
   printf '  "dim": {"on": %s, "level": %s, "persist": %s, "engine": "%s"},\n' "$ON" "$LEVEL" "$PERSIST" "$(dim_engine_eff 2>/dev/null || echo "$ENG")"
   printf '  "night": {"on": %s, "level": %s, "persist": %s, "engine": "%s"},\n' "$NIGHT" "$NIGHT_LEVEL" "$NIGHT_PERSIST" "$(night_engine_eff)"
   printf '  "read": {"on": %s, "persist": %s, "engine": "%s"},\n' "$READ" "$READ_PERSIST" "$(read_engine_eff)"
@@ -1169,12 +1374,18 @@ case "$1" in
     echo "engine set to $2" ;;
   fix-tiles)
     fix_tiles ;;
+  diagnose-fix)
+    diagnose_fix ;;
+  restart-listener)
+    restart_listener ;;
+  restart-systemui)
+    restart_systemui ;;
   status-json)
     status_json ;;
   diag)
     if [ "$2" = "tiles" ]; then diag_tiles; exit 0; fi
     PKG=com.extradim.tile
-    DE=/data/user_de/0/$PKG/files
+    DE=${EXTRADIM_DEDIR:-/data/user_de/0/$PKG/files}
     echo "== Extra Dim diag =="
     echo "module  : $(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null) / app_version $(cat "$MODDIR/app_version" 2>/dev/null)"
     echo "android : $(getprop ro.build.version.release) (API $API, $(getprop ro.build.version.codename)) $(getprop ro.product.manufacturer) $(getprop ro.product.device)"

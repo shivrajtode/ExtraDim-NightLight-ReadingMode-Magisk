@@ -6,7 +6,7 @@ API=${API:-$(getprop ro.build.version.sdk)}
 
 ui_print "*********************************************"
 ui_print "   Extra Dim + Night Light + Reading Mode"
-ui_print "   v3.6"
+ui_print "   v3.8"
 ui_print "*********************************************"
 
 if ! [ "$API" -ge 26 ] 2>/dev/null; then
@@ -50,6 +50,17 @@ else
   ui_print "  (then flash the zip it puts in dist/)"
 fi
 
+# The tile app is a system app: the new APK only becomes the running one
+# after a reboot. If the phone still runs an older copy, say so now instead
+# of letting fix-tiles fail silently later.
+if [ "$BOOTMODE" = "true" ] && command -v dumpsys >/dev/null 2>&1; then
+  INST=$(dumpsys package com.extradim.tile 2>/dev/null | grep -m1 'versionCode' | grep -o '[0-9][0-9]*' | head -n 1)
+  if [ -n "$INST" ] && [ -n "$APPV" ] && [ "$INST" -lt "$APPV" ] 2>/dev/null; then
+    ui_print "! The app on the system is still version $INST (this module includes version $APPV)"
+    ui_print "  It only updates when you restart your phone - restart now, the three tiles are added at boot"
+  fi
+fi
+
 # A copy you installed by hand keeps working (same package + signature); mention it once.
 if [ "$BOOTMODE" = "true" ] && command -v pm >/dev/null 2>&1; then
   case "$(pm path com.extradim.tile 2>/dev/null | head -n 1)" in
@@ -77,7 +88,7 @@ else
 fi
 
 ui_print "- Nothing in framework/SystemUI is patched; one idle listener, no polling"
-ui_print "- Reboot, then the three tiles are added to Quick Settings (every boot until all three are present)"
+ui_print "- Restart your phone, then the three tiles are added to Quick Settings (every boot until all three are present)"
 ui_print "- Settings live in the module WebUI (root manager -> Modules -> Extra Dim -> WebUI)"
 ui_print "- If a tile is missing: su -c 'extradim fix-tiles'  (or run tile-diag.sh to see why)"
 ui_print "- Quick test after reboot:  su -c 'extradim test night'   (if it misbehaves: su -c 'extradim diag')"

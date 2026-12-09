@@ -27,6 +27,11 @@ echo
 echo "--- 1. tile app installed? ---"
 pm path $PKG 2>&1 | head -n 2
 dumpsys package $PKG 2>/dev/null | grep -m2 -E 'versionName|versionCode'
+INST=$(dumpsys package $PKG 2>/dev/null | grep -m1 'versionCode' | grep -o '[0-9][0-9]*' | head -n 1)
+SHIP=$(cat "$MODDIR/app_version" 2>/dev/null)
+if [ -n "$INST" ] && [ -n "$SHIP" ] && [ "$INST" -lt "$SHIP" ] 2>/dev/null; then
+  echo "App update pending: installed version $INST, this module includes version $SHIP - restart your phone, the new app only loads at boot"
+fi
 echo "uid: $(stat -c %u /data/data/$PKG 2>/dev/null || echo unknown)"
 echo "apk in module: $(ls -l "$MODDIR/system/app/ExtraDimTile/ExtraDimTile.apk" 2>/dev/null || echo missing)"
 echo

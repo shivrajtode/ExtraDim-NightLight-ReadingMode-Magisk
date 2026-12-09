@@ -3,7 +3,7 @@
 #
 #  1. works out your GitHub login (GitHub CLI "gh auth login", or a token)
 #  2. fills the shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk placeholders
-#     in README / docs / module.prop (the old ExtraDim-NightLight-ReadingMode-Magisk name is also
+#     in README / docs / module.prop (the old ExtraDim-Magisk name is also
 #     accepted here, so an older checkout still personalises correctly)
 #  3. FULL rebuild, every time: tile app from app/ (java + vector drawables
 #     ic_*.xml), then the module zip, then update.json — then commit, push
@@ -88,9 +88,9 @@ ok "GitHub account: $OWNER  (auth: $MODE)  ->  $OWNER/$REPO ($VISIBILITY)"
 
 # ---------------------------------------------------------------- placeholders
 say "Personalising README / docs for $OWNER/$REPO"
-FILES=$(grep -rIl -e 'shivrajtode' -e 'ExtraDim-NightLight-ReadingMode-Magisk' -e 'ExtraDim-NightLight-ReadingMode-Magisk' -e 'main' . --exclude-dir=.git --exclude-dir=dist 2>/dev/null || true)
+FILES=$(grep -rIl -e 'shivrajtode' -e 'ExtraDim-Magisk' -e 'ExtraDim-NightLight-ReadingMode-Magisk' -e 'main' . --exclude-dir=.git --exclude-dir=dist 2>/dev/null || true)
 for f in $FILES; do
-  sed -i "s|shivrajtode|$OWNER|g; s|ExtraDim-NightLight-ReadingMode-Magisk|$REPO|g; s|ExtraDim-NightLight-ReadingMode-Magisk|$REPO|g; s|main|$BRANCH|g" "$f"
+  sed -i "s|shivrajtode|$OWNER|g; s|ExtraDim-NightLight-ReadingMode-Magisk|$REPO|g; s|ExtraDim-Magisk|$REPO|g; s|main|$BRANCH|g" "$f"
 done
 
 # ---------------------------------------------------------------- build

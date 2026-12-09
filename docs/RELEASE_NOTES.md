@@ -1,3 +1,17 @@
+## v3.8: Diagnose & fix, rebuilt WebUI, long-press crash gone
+
+**Added:** Diagnose & fix — `extradim diagnose-fix` (or the WebUI's Diagnose tab) checks the engines, the app, the tiles and the listener, fixes what it can, and says what still needs a restart. After a fix that changes the tile list, a dialog asks to restart SystemUI to apply the changes. `extradim restart-systemui` and `extradim restart-listener` are available on their own too.
+
+**Changed:** the WebUI is rebuilt — Material 3 Expressive, light and dark themes, tabs (Extra Dim / Night Light / Reading Mode / Tiles / Diagnose) instead of one long page, smooth animations. Toggles update immediately, and the Output log no longer disappears on refresh. The long-press crash is gone: it came from the old v1.3 app still running (the phone had not been restarted after flashing); the v1.6 tile app has no settings screen, so long-press opens the app info. Tile app stays v1.6. The Kotlin app rewrite is deferred to a later version.
+
+**Install:** flash the module zip, **restart your phone**, then check the three tiles and try the WebUI's Diagnose tab. If a tile is still missing after the restart, run `su -c 'sh /data/adb/modules/extradim/tile-diag.sh'` and paste `/data/adb/extradim/tile-diag.txt`.
+
+## v3.7: Extra Dim really dims, tiles refuse to lie about a stale app
+
+**Fixed:** two things the v3.6 video proved on real tulip hardware. (1) Extra Dim did nothing in the WebUI even though it said "Engine: native" and On — the framework flag flips on, but tulip's display HAL ignores the colour transform, so the panel never dims. Detect now prefers the backlight node (the proven v3.4 engine) whenever it is writable; native is only the fallback when there is no backlight node. After flashing and rebooting, the WebUI should show "Engine: backlight" and the toggle should visibly dim. (2) The new tiles never appeared because the phone still ran the old v1.3 tile app (Extra Dim tile only) — a system app only swaps at boot. `fix-tiles` now checks the running app's version before doing anything and says "reboot" instead of pretending, the WebUI shows the same warning, the installer warns at flash time, and the Action button prints the real result instead of "tiles fixed" on failure. Tile app stays v1.6 — it was never the problem.
+
+**Install:** flash the module zip, **reboot**, then check the three tiles and the Extra Dim toggle in the WebUI. If a tile is still missing after the reboot, run `su -c 'sh /data/adb/modules/extradim/tile-diag.sh'` and paste `/data/adb/extradim/tile-diag.txt`.
+
 ## v3.6: Tiles actually fixed, settings moved to a WebUI
 
 **Fixed:** the tiles still missing after v3.5.1/v3.5.2. Root cause: v3.5 wrote the "tiles added" marker even when `add-tile` failed, so later updates never retried. v3.6 validates that marker on every boot, logs every add-tile result, and falls back to writing the stored tile list directly if add-tile does not stick. Same fix on demand: `su -c 'extradim fix-tiles'`, the WebUI's **Fix tiles** button, or the manager's Action button. New diagnostic: `su -c 'sh /data/adb/modules/extradim/tile-diag.sh'` — it shows whether the app is installed, whether the tiles are registered, whether the listener that carries a tile tap to root is alive, then tries the fix and saves everything to `/data/adb/extradim/tile-diag.txt`.

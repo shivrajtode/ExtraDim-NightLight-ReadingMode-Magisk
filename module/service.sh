@@ -119,13 +119,11 @@ else
   log "tile app: not installed (pm path failed)"
 fi
 
-# 5) Put all three tiles into Quick Settings. This runs on EVERY boot, not
-#    just the first: v3.5 wrote the "tiles added" marker even when add-tile
-#    failed, so later updates never retried and only the Extra Dim tile
-#    carried over. `extradim fix-tiles` validates the marker (a stale one is
-#    deleted and the tiles are retried), logs every add-tile exit code
-#    instead of sending it to /dev/null, and falls back to writing the
-#    stored tile list directly if add-tile does not stick.
+# 5) Put all three tiles into Quick Settings. This runs on EVERY boot:
+#    `extradim fix-tiles` validates the marker (a marker that exists while
+#    tiles are missing is deleted and the tiles are retried), logs every
+#    add-tile exit code instead of sending it to /dev/null, and falls back
+#    to writing the stored tile list directly if add-tile does not stick.
 if pm path "$PKG" >/dev/null 2>&1; then
   sh "$MODDIR/system/bin/extradim" fix-tiles >> "$DATA/boot.log" 2>&1 || log "tiles: fix-tiles did not finish clean - see boot.log above, or run: su -c 'extradim fix-tiles'"
 else

@@ -1,46 +1,44 @@
-PUBLISH Extra Dim, Night Light & Reading Mode v3.6 — from Termux
-=====================================================================
+PUBLISH Extra Dim, Night Light & Reading Mode v3.8
+=====================================================
 Repo: ExtraDim-NightLight-ReadingMode-Magisk
 
-1) Put extradim-repo.zip in your Downloads, then run this one command
-   in Termux (it finds the newest extradim-repo*.zip, unzips it, and
-   goes into the renamed top folder):
+Publishing is done by Muse, straight to GitHub — no repo zip is sent
+any more. Muse pushes the repo through its connected GitHub account and
+creates the release. The Termux flow below is only the fallback if that
+ever stops working.
 
-     mkdir -p ~/extradim-upload && cd ~/extradim-upload && unzip -o "$(ls -t ~/storage/downloads/extradim-repo*.zip | head -n 1)" && cd ExtraDim-NightLight-ReadingMode-Magisk && bash tools/publish.sh
-
-   The zip contains ONE top folder, ExtraDim-NightLight-ReadingMode-Magisk/,
-   with the full repo inside it (README.md, module/, app/ incl. the vector
-   drawables res/drawable/ic_*.xml, tools/, docs/, assets/*.png).
-
-2) Check the GitHub login (already done for shivrajtode):
-     gh auth status
-   If it complains, log in again first:
-     gh auth login
-
-3) What publish.sh does, automatically — no manual release step:
-   - rebuilds the tile app from app/ (java + vector drawables ic_*.xml),
-     v1.6, tiles-only (no launcher icon, settings are in the WebUI); it FAILS instead of shipping a stale APK
-     if that rebuild fails (skip it only with: NO_APP=1 bash tools/publish.sh)
-   - builds dist/ExtraDim-NightLight-ReadingMode-v3.6.zip
-   - regenerates update.json for the new repo name
-   - commits, pushes to shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk
-   - publishes release v3.6 with the zip attached
-   Safe to re-run: it updates instead of duplicating.
-
-4) FLASH FIRST, PUBLISH SECOND: v3.6 is verified on VM only so far
+1) FLASH FIRST, PUBLISH SECOND: v3.8 is verified on the VM only so far
    (the KCAL path was confirmed on real tulip hardware as NightKCAL v1.0,
-   2026-12-02; the backlight dim engine was confirmed on tulip in v3.4).
-   Before publishing, flash the module zip from dist/, reboot, and run:
+   2026-12-02; the backlight dim engine was confirmed on tulip in v3.4;
+   v3.6 was tested on real tulip: WebUI + KCAL Night/Read work, Extra Dim
+   native did not dim, tiles blocked by the old v1.3 app — both fixed in
+   v3.7; v3.8 adds Diagnose & fix and the rebuilt WebUI).
+   Before publishing, flash the module zip, restart your phone, and run:
    su -c 'extradim detect' and su -c 'extradim test night'
    / su -c 'extradim test read'. Check all three tiles are in Quick
    Settings and the Extra Dim tile holds the dim, and open the module
-   WebUI in the root manager to check the settings page loads. If a tile
-   is missing, run su -c 'sh /data/adb/modules/extradim/tile-diag.sh'
-   and paste /data/adb/extradim/tile-diag.txt before running publish.sh.
+   WebUI in the root manager to check the settings page loads and the
+   Extra Dim engine reads backlight (not native). Restart your phone after
+   flashing: the new tile app only loads at boot. If a tile is missing
+   after the restart, use the WebUI's Diagnose tab, or run
+   su -c 'sh /data/adb/modules/extradim/tile-diag.sh'
+   and paste /data/adb/extradim/tile-diag.txt before publishing.
 
-5) If publish.sh asks something or fails, read what it says and re-run it.
-   Do NOT force-push without reading — re-run plain, or with FORCE=1 only if
-   it tells you the repo already holds unrelated history.
+2) Fallback (Termux, only if Muse cannot push): put extradim-repo.zip in
+   Downloads, then run this one command in Termux (it finds the newest
+   extradim-repo*.zip, unzips it, and goes into the renamed top folder):
 
-6) Check the result:
+     mkdir -p ~/extradim-upload && cd ~/extradim-upload && unzip -o "$(ls -t ~/storage/downloads/extradim-repo*.zip | head -n 1)" && cd ExtraDim-NightLight-ReadingMode-Magisk && bash tools/publish.sh
+
+   What publish.sh does, automatically — no manual release step:
+   - rebuilds the tile app from app/ (java + vector drawables ic_*.xml),
+     v1.6, tiles-only (no launcher icon, settings are in the WebUI); it FAILS instead of shipping a stale APK
+     if that rebuild fails (skip it only with: NO_APP=1 bash tools/publish.sh)
+   - builds dist/ExtraDim-NightLight-ReadingMode-v3.8.zip
+   - regenerates update.json for the new repo name
+   - commits, pushes to shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk
+   - publishes release v3.8 with the zip attached
+   Safe to re-run: it updates instead of duplicating.
+
+3) Check the result:
    https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases
