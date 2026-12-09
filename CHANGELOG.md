@@ -2,7 +2,7 @@
 
 ## [v3.9] - 2026-12-09
 ### Added
-- **Tile app is tied to the module.** The tile app (v1.7) now checks for the module before doing anything: it looks for the helper at `/system/bin/extradim`, which only exists while the module is mounted. A copy of the APK installed on its own, without the module, shows all three tiles as unavailable ("Module not installed") and its taps do nothing, instead of pretending to work.
+- **Tile app is tied to the module.** The tile app (v1.7) now checks for the module before doing anything: it looks for the helper at `/system/bin/extradim`, which only exists while the module is mounted. A copy of the APK installed on its own, without the module, shows all three tiles as unavailable (subtitle "Install the module") and its taps do nothing, instead of pretending to work.
 - **GitHub Actions build for the tile app.** `.github/workflows/build-app.yml` builds the tile app on GitHub (same shape as the appbackup repo's build.yml, adapted to this repo's shell build script) and uploads the APK as an artifact. The module zip ships the CI-built APK.
 
 ### Changed
