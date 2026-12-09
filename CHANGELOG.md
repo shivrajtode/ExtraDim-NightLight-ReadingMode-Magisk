@@ -1,5 +1,13 @@
 # Changelog
 
+## [v3.9] - 2026-12-09
+### Added
+- **Tile app is tied to the module.** The tile app (v1.7) now checks for the module before doing anything: it looks for the helper at `/system/bin/extradim`, which only exists while the module is mounted. A copy of the APK installed on its own, without the module, shows all three tiles as unavailable ("Module not installed") and its taps do nothing, instead of pretending to work.
+- **GitHub Actions build for the tile app.** `.github/workflows/build-app.yml` builds the tile app on GitHub (same shape as the appbackup repo's build.yml, adapted to this repo's shell build script) and uploads the APK as an artifact. The module zip ships the CI-built APK.
+
+### Changed
+- Tile app v1.6 -> v1.7 (versionCode 8 -> 9). Module v3.8 -> v3.9 (versionCode 16 -> 17).
+
 ## [v3.8] - 2026-12-09
 ### Added
 - **Diagnose & fix.** `extradim diagnose-fix` checks the engines, the tile app, the tiles and the tile listener, fixes what it can (re-detects the engines, restarts a dead listener, re-adds missing tiles, re-applies the modes that are on), and prints a `RESULT fixed=N needs_restart=0|1 needs_systemui=0|1` line. The WebUI has a matching **Diagnose** tab and the tile app will get the same screen in a later version. `extradim restart-listener` restarts the tile listener on its own; `extradim restart-systemui` restarts SystemUI (it restarts itself when killed) so a changed tile list shows up.

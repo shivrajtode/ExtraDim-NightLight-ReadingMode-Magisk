@@ -1,7 +1,11 @@
 package com.extradim.tile;
 
 import android.content.Context;
+import android.os.Build;
 import android.provider.Settings;
+import android.service.quicksettings.Tile;
+
+import java.io.File;
 
 /**
  * State for Night Light / Reading Mode, shared by both tiles (the WebUI
@@ -78,6 +82,31 @@ final class State {
     /** Engine string the helper mirrored for Night Light, or null if not detected yet. */
     static String nightEngine(Context c) {
         return secureString(c, KEY_NIGHT_ENGINE, null);
+    }
+
+    /** The module's helper, as mounted by Magisk / KernelSU / APatch. */
+    static final String HELPER_PATH = "/system/bin/extradim";
+
+    /**
+     * True only when the module is installed and active. The root manager
+     * overlays the module's system/ files onto /system, so the helper only
+     * exists at this path while the module is mounted. A copy of this APK
+     * installed on its own, without the module, finds nothing here - its
+     * tiles stay unavailable instead of pretending to work.
+     */
+    static boolean isModuleInstalled() {
+        return new File(HELPER_PATH).exists();
+    }
+
+    /** Set a tile subtitle on Android 10+, ignored on older versions. */
+    static void setSubtitle(Tile t, String s) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                Tile.class.getMethod("setSubtitle", CharSequence.class).invoke(t, s);
+            } catch (Exception ignored) {
+                // subtitle is cosmetic
+            }
+        }
     }
 
     /** Engine string the helper mirrored for Reading Mode, or null if not detected yet. */

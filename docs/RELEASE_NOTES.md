@@ -1,3 +1,9 @@
+## v3.9: Tile app tied to the module, GitHub Actions build
+
+**Added:** the tile app (v1.7) now only works when the module is installed: it checks for the helper at `/system/bin/extradim`, which only exists while the module is mounted. An APK installed on its own shows the tiles as unavailable ("Module not installed") instead of pretending to work. The tile app is now built by GitHub Actions (`.github/workflows/build-app.yml`, adapted from the appbackup repo's build.yml) and the module zip ships that CI-built APK.
+
+**Install:** flash the module zip, **restart your phone**, then check the three tiles and try the WebUI's Diagnose tab. If a tile is still missing after the restart, run `su -c 'sh /data/adb/modules/extradim/tile-diag.sh'` and paste `/data/adb/extradim/tile-diag.txt`.
+
 ## v3.8: Diagnose & fix, rebuilt WebUI, long-press crash gone
 
 **Added:** Diagnose & fix — `extradim diagnose-fix` (or the WebUI's Diagnose tab) checks the engines, the app, the tiles and the listener, fixes what it can, and says what still needs a restart. After a fix that changes the tile list, a dialog asks to restart SystemUI to apply the changes. `extradim restart-systemui` and `extradim restart-listener` are available on their own too.

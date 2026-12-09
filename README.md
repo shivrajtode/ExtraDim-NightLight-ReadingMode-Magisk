@@ -90,7 +90,7 @@ so it works even on ROMs whose stock reading mode does nothing.
 
 ## 📲 Install
 
-1. Download **`ExtraDim-NightLight-ReadingMode-v3.8.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
+1. Download **`ExtraDim-NightLight-ReadingMode-v3.9.zip`** from [Releases](https://github.com/shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk/releases/latest).
 2. **Magisk / KernelSU / APatch → Modules → Install from storage**, pick the zip, reboot.
 3. After boot the **Extra Dim**, **Night Light** and **Reading Mode** tiles are added to Quick Settings. Tap one. That's it: no root prompt, nothing to enable under *show system apps*.
 
@@ -329,7 +329,7 @@ They have no command to grant root to an app from a module (this is a [long-stan
 ## 🛠️ Build from source (Termux, no PC needed)
 
 ```sh
-bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.8.zip
+bash tools/build.sh            # -> dist/ExtraDim-NightLight-ReadingMode-v3.9.zip
 bash tools/build.sh --app      # rebuild the tile app from app/ first (needs the Termux build tools)
 sh app/build.sh --no-install   # only the APK -> ~/ExtraDimTile.apk
 bash tools/publish.sh          # build, push to GitHub and publish a release

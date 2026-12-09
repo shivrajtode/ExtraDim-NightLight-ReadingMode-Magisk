@@ -1,4 +1,4 @@
-Extra Dim, Night Light & Reading Mode v3.8 (Android 8-17+)
+Extra Dim, Night Light & Reading Mode v3.9 (Android 8-17+)
 Magisk / KernelSU / APatch module
 
 Three Quick Settings tiles in one module: Extra Dim (dim below minimum

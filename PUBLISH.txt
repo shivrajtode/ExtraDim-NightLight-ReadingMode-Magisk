@@ -1,4 +1,4 @@
-PUBLISH Extra Dim, Night Light & Reading Mode v3.8
+PUBLISH Extra Dim, Night Light & Reading Mode v3.9
 =====================================================
 Repo: ExtraDim-NightLight-ReadingMode-Magisk
 
@@ -7,12 +7,12 @@ any more. Muse pushes the repo through its connected GitHub account and
 creates the release. The Termux flow below is only the fallback if that
 ever stops working.
 
-1) FLASH FIRST, PUBLISH SECOND: v3.8 is verified on the VM only so far
+1) FLASH FIRST, PUBLISH SECOND: v3.9 is verified on the VM only so far
    (the KCAL path was confirmed on real tulip hardware as NightKCAL v1.0,
    2026-12-02; the backlight dim engine was confirmed on tulip in v3.4;
    v3.6 was tested on real tulip: WebUI + KCAL Night/Read work, Extra Dim
    native did not dim, tiles blocked by the old v1.3 app — both fixed in
-   v3.7; v3.8 adds Diagnose & fix and the rebuilt WebUI).
+   v3.8; v3.9 ties the tile app to the module and builds it on GitHub Actions).
    Before publishing, flash the module zip, restart your phone, and run:
    su -c 'extradim detect' and su -c 'extradim test night'
    / su -c 'extradim test read'. Check all three tiles are in Quick
@@ -32,12 +32,12 @@ ever stops working.
 
    What publish.sh does, automatically — no manual release step:
    - rebuilds the tile app from app/ (java + vector drawables ic_*.xml),
-     v1.6, tiles-only (no launcher icon, settings are in the WebUI); it FAILS instead of shipping a stale APK
+     v1.7, tiles-only (no launcher icon, settings are in the WebUI); it FAILS instead of shipping a stale APK
      if that rebuild fails (skip it only with: NO_APP=1 bash tools/publish.sh)
-   - builds dist/ExtraDim-NightLight-ReadingMode-v3.8.zip
+   - builds dist/ExtraDim-NightLight-ReadingMode-v3.9.zip
    - regenerates update.json for the new repo name
    - commits, pushes to shivrajtode/ExtraDim-NightLight-ReadingMode-Magisk
-   - publishes release v3.8 with the zip attached
+   - publishes release v3.9 with the zip attached
    Safe to re-run: it updates instead of duplicating.
 
 3) Check the result:

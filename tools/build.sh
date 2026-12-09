@@ -19,8 +19,8 @@ if [ "${1:-}" = "--app" ]; then
     cp "$HOME/ExtraDimTile.apk" module/system/app/ExtraDimTile/ExtraDimTile.apk
     sed -n 's/.*android:versionCode="\([0-9][0-9]*\)".*/\1/p' app/AndroidManifest.xml | head -n 1 > module/app_version
     echo "✔ tile app rebuilt (versionCode $(cat module/app_version))"
-    if [ "$(cat module/app_version)" != "8" ]; then
-      echo "✘ expected tile app versionCode 8 (v1.6), got $(cat module/app_version)" >&2
+    if [ "$(cat module/app_version)" != "9" ]; then
+      echo "✘ expected tile app versionCode 9 (v1.7), got $(cat module/app_version)" >&2
       exit 1
     fi
   else

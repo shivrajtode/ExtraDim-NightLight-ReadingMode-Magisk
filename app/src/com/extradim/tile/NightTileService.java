@@ -24,6 +24,10 @@ public class NightTileService extends TileService {
 
     @Override
     public void onClick() {
+        if (!State.isModuleInstalled()) {
+            refresh(null);
+            return;
+        }
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -57,6 +61,13 @@ public class NightTileService extends TileService {
     private void refresh(String out) {
         Tile t = getQsTile();
         if (t == null) {
+            return;
+        }
+        if (!State.isModuleInstalled()) {
+            t.setState(Tile.STATE_UNAVAILABLE);
+            t.setLabel("Night Light");
+            State.setSubtitle(t, "Module not installed");
+            t.updateTile();
             return;
         }
         boolean on = State.nightOn(this);

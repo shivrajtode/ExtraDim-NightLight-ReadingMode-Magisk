@@ -6,7 +6,7 @@ API=${API:-$(getprop ro.build.version.sdk)}
 
 ui_print "*********************************************"
 ui_print "   Extra Dim + Night Light + Reading Mode"
-ui_print "   v3.8"
+ui_print "   v3.9"
 ui_print "*********************************************"
 
 if ! [ "$API" -ge 26 ] 2>/dev/null; then
