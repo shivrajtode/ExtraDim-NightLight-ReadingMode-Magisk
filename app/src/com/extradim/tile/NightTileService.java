@@ -66,7 +66,7 @@ public class NightTileService extends TileService {
         if (!State.isModuleInstalled()) {
             t.setState(Tile.STATE_UNAVAILABLE);
             t.setLabel("Night Light");
-            State.setSubtitle(t, "Module not installed");
+            State.setSubtitle(t, "Install the module");
             t.updateTile();
             return;
         }

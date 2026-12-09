@@ -53,7 +53,7 @@ public class ReadTileService extends TileService {
         if (!State.isModuleInstalled()) {
             t.setState(Tile.STATE_UNAVAILABLE);
             t.setLabel("Reading Mode");
-            State.setSubtitle(t, "Module not installed");
+            State.setSubtitle(t, "Install the module");
             t.updateTile();
             return;
         }
