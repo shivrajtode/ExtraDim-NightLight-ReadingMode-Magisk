@@ -341,8 +341,4 @@ Repo layout: `module/` (what Magisk flashes, incl. `webroot/` WebUI, `action.sh`
 
 Research notes and links to the AOSP sources this is based on are in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Released under the [MIT License](LICENSE).
 
-<div align="center">
-
-<sub>Author: Shivraj (shivrajtode)</sub>
-
-</div>
+[![@Shivraj_editx on Telegram: the live profile picture](https://t.me/i/userpic/320/Shivraj_editx.jpg)](https://t.me/Shivraj_editx) [![Made by @Shivraj_editx on Telegram, creator of ExtraDim](assets/author-card.svg)](https://t.me/Shivraj_editx) If ExtraDim fixed your display, drop a ⭐ on the repo. It really helps!
